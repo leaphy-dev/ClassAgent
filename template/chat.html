@@ -1,0 +1,157 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}对话 · ClassAgent{% endblock %}
+
+{% block extra_head %}
+    <link rel="stylesheet" href="{% static 'css/chat.css' %}">
+{% endblock %}
+
+{% block content %}
+<div class="chat" data-chat data-demo="true">
+
+    <aside class="chat__rail" id="chat-rail" aria-label="会话历史">
+        <div class="rail__head">
+            <button class="rail__new" type="button" data-new-chat>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="square" aria-hidden="true" focusable="false">
+                    <path d="M12 5v14M5 12h14"></path>
+                </svg>
+                <span>新对话</span>
+            </button>
+        </div>
+
+        <div class="rail__scroll">
+            <p class="rail__group">今天</p>
+            <div class="rail__list">
+                <button class="rail__item is-active" type="button" data-conversation="c1" aria-current="true">
+                    <span class="rail__title">课程与考核方式</span>
+                    <span class="rail__meta">14:02</span>
+                </button>
+            </div>
+
+            <p class="rail__group">更早</p>
+            <div class="rail__list">
+                <button class="rail__item" type="button" data-conversation="c2">
+                    <span class="rail__title">数据结构作业疑问</span>
+                    <span class="rail__meta">昨天</span>
+                </button>
+                <button class="rail__item" type="button" data-conversation="c3">
+                    <span class="rail__title">班级名单与人数</span>
+                    <span class="rail__meta">周二</span>
+                </button>
+            </div>
+        </div>
+
+        <div class="rail__context">
+            <p class="rail__context-title">当前上下文</p>
+            <p class="rail__context-text">2026-2027 秋季学期 · {{ user.get_role_display }}视角</p>
+        </div>
+    </aside>
+
+    <section class="chat__main">
+
+        <header class="chat__head">
+            <button class="chat__toggle" type="button" data-rail-toggle aria-controls="chat-rail" aria-expanded="false" aria-label="打开会话列表">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="square" aria-hidden="true" focusable="false">
+                    <path d="M4 7h16M4 12h16M4 17h16"></path>
+                </svg>
+            </button>
+
+            <div class="chat__ident">
+                <span class="chat__dot" aria-hidden="true"></span>
+                <div class="chat__titles">
+                    <h1 class="chat__title" data-title>课程与考核方式</h1>
+                    <p class="chat__sub">ClassAgent 智能体 · 在线</p>
+                </div>
+            </div>
+
+            <div class="chat__flags">
+                <span class="chat__badge" data-demo-badge hidden>演示模式</span>
+                <span class="role">{{ user.get_role_display }}</span>
+            </div>
+        </header>
+
+        <div class="chat__log" data-log role="log" aria-label="对话记录">
+            <div class="log__inner">
+
+                <section class="welcome" data-welcome hidden>
+                    <p class="meta">CLASSAGENT · 智能体</p>
+                    <h2 class="welcome__title">今天想聊点什么？</h2>
+                    <p class="welcome__lede">
+                        我能结合你的教学班、选课和学期安排回答问题。挑一个下面的话题，或者直接输入。
+                    </p>
+
+                    <div class="prompts">
+                        <button class="prompt" type="button" data-prompt="我这学期选了哪些课？">
+                            <span class="prompt__no">01</span>
+                            <span class="prompt__text">我这学期选了哪些课？</span>
+                            <svg class="prompt__go" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="square" aria-hidden="true" focusable="false">
+                                <path d="M5 12h13M12 5l7 7-7 7"></path>
+                            </svg>
+                        </button>
+                        <button class="prompt" type="button" data-prompt="数据结构的考核方式是什么？">
+                            <span class="prompt__no">02</span>
+                            <span class="prompt__text">数据结构的考核方式是什么？</span>
+                            <svg class="prompt__go" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="square" aria-hidden="true" focusable="false">
+                                <path d="M5 12h13M12 5l7 7-7 7"></path>
+                            </svg>
+                        </button>
+                        <button class="prompt" type="button" data-prompt="第 6 周的作业是什么？">
+                            <span class="prompt__no">03</span>
+                            <span class="prompt__text">第 6 周的作业是什么？</span>
+                            <svg class="prompt__go" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="square" aria-hidden="true" focusable="false">
+                                <path d="M5 12h13M12 5l7 7-7 7"></path>
+                            </svg>
+                        </button>
+                    </div>
+                </section>
+
+                <div class="log__messages" data-messages></div>
+            </div>
+        </div>
+
+        <div class="composer">
+            <form class="composer__in" data-composer method="post">
+                {% csrf_token %}
+                <div class="composer__box">
+                    <label class="sr-only" for="chat-input">输入问题</label>
+                    <textarea
+                        class="composer__input"
+                        id="chat-input"
+                        data-input
+                        rows="1"
+                        maxlength="2000"
+                        placeholder="输入你的问题，例如：我这学期有哪些课？"
+                    ></textarea>
+
+                    <div class="composer__bar">
+                        <span class="composer__hint">Enter 发送 · Shift + Enter 换行</span>
+                        <span class="composer__count" data-count>0 / 2000</span>
+
+                        <button class="composer__send" type="submit" data-send disabled>
+                            <span data-send-label>发送</span>
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" aria-hidden="true" focusable="false">
+                                <path d="M12 19V5M5 12l7-7 7 7"></path>
+                            </svg>
+                        </button>
+
+                        <button class="composer__stop" type="button" data-stop hidden>
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" aria-hidden="true" focusable="false">
+                                <rect x="7" y="7" width="10" height="10"></rect>
+                            </svg>
+                            <span>停止</span>
+                        </button>
+                    </div>
+                </div>
+                <p class="composer__note">回答由 AI 生成，涉及课程与成绩的信息请再核对一次。</p>
+            </form>
+        </div>
+    </section>
+
+    <button class="chat__scrim" type="button" data-scrim aria-label="关闭会话列表" hidden></button>
+</div>
+
+<p class="sr-only" role="status" data-live></p>
+
+<script src="{% static 'js/chat.js' %}" defer></script>
+{% endblock %}
