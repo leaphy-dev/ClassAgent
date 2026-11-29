@@ -26,4 +26,6 @@ urlpatterns = [
     path("",include("user.urls")),
     path("admin/", admin.site.urls), # TODO: Will remove in future.
     path("", include('core.urls')),
+    #assistant
+    path("assistant/",include("assistant.urls"))
 ]

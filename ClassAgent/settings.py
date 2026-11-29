@@ -37,13 +37,13 @@ INSTALLED_APPS = [
     "django.contrib.sessions",
     "django.contrib.messages",
     "django.contrib.staticfiles",
+    "rest_framework",
 
     "user",
     "core",
     "classroom",
-
-    "rest_framework",
     "api",
+    "assistant",
 ]
 
 REST_FRAMEWORK = {
@@ -155,3 +155,6 @@ MAILERS = {
         "BACKEND": "django.core.mail.backends.console.EmailBackend",
     },
 }
+
+# DIFY_API_BASE=
+# DIFY_API_KEY=
