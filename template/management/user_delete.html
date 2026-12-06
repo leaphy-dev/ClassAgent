@@ -1,0 +1,133 @@
+{% extends "management/base.html" %}
+
+{% block title %}{{ page_title }}{% endblock %}
+
+{% block management_content %}
+<section class="hero">
+    <p class="meta">ADMIN · USERS · DELETE</p>
+    <h1>删除用户</h1>
+    <p class="lede">删除会同时移除该用户的选课、任课、智能体对话和 API Key 数据，操作不可撤销。</p>
+</section>
+
+<section class="panel danger-panel">
+    <div class="panel__head">
+        <h2>账号信息</h2>
+    </div>
+
+    <dl class="settings">
+        <div>
+            <dt>账号 ID</dt>
+            <dd>{{ target_user.user_id|default:"—" }}</dd>
+        </div>
+        <div>
+            <dt>用户 UUID</dt>
+            <dd class="uuid">{{ target_user.serial }}</dd>
+        </div>
+        <div>
+            <dt>姓名</dt>
+            <dd>{{ target_user.display_name|default:"—" }}</dd>
+        </div>
+        <div>
+            <dt>角色</dt>
+            <dd>{{ target_user.role_label }}</dd>
+        </div>
+        <div>
+            <dt>邮箱</dt>
+            <dd>{{ target_user.email|default:"—" }}</dd>
+        </div>
+        <div>
+            <dt>状态</dt>
+            <dd>
+                {% if target_user.is_active %}
+                    <span class="badge badge--active">启用</span>
+                {% else %}
+                    <span class="badge badge--inactive">停用</span>
+                {% endif %}
+            </dd>
+        </div>
+    </dl>
+</section>
+
+<section class="panel danger-panel">
+    <div class="panel__head">
+        <h2>关联数据</h2>
+    </div>
+
+    <dl class="settings">
+        <div>
+            <dt>创建的班级</dt>
+            <dd class="{% if related_counts.created_classrooms %}danger-text{% endif %}">
+                {{ related_counts.created_classrooms }} 个
+            </dd>
+        </div>
+        <div>
+            <dt>选课记录</dt>
+            <dd>{{ related_counts.enrollments }} 条</dd>
+        </div>
+        <div>
+            <dt>任课记录</dt>
+            <dd>{{ related_counts.teachings }} 条</dd>
+        </div>
+        <div>
+            <dt>智能体对话</dt>
+            <dd>{{ related_counts.conversations }} 个</dd>
+        </div>
+        <div>
+            <dt>API Key</dt>
+            <dd>{{ related_counts.api_keys }} 个</dd>
+        </div>
+    </dl>
+
+    {% if created_classrooms %}
+        <div class="panel__body">
+            <p class="field__hint">该用户创建的班级：</p>
+            <ul class="danger-list">
+                {% for classroom in created_classrooms %}
+                    <li>
+                        {{ classroom.name|default:"未命名班级" }}
+                        <span class="member-row__meta uuid">{{ classroom.serial }} · {{ classroom.subject }} · {{ classroom.term }}</span>
+                    </li>
+                {% endfor %}
+            </ul>
+        </div>
+    {% endif %}
+</section>
+
+{% if can_delete %}
+    <section class="panel danger-panel">
+        <div class="panel__head">
+            <h2>确认删除</h2>
+        </div>
+
+        <form class="panel__body" method="post">
+            {% csrf_token %}
+
+            <label class="confirm-check">
+                <input class="checkbox" type="checkbox" name="confirm" value="yes" required>
+                <span>我确认永久删除该用户及其关联数据。</span>
+            </label>
+
+            <div class="form-actions">
+                <button class="btn btn--danger-solid" type="submit">永久删除</button>
+                <a class="btn btn--ghost" href="{% url 'core:users' %}">取消</a>
+            </div>
+        </form>
+    </section>
+{% else %}
+    <section class="panel danger-panel">
+        <div class="panel__head">
+            <h2>暂时无法删除</h2>
+        </div>
+
+        <div class="panel__body">
+            <div class="form-errors" role="alert">
+                <p>{{ block_reason }}</p>
+            </div>
+
+            <div class="form-actions">
+                <a class="btn btn--ghost" href="{% url 'core:users' %}">返回用户列表</a>
+            </div>
+        </div>
+    </section>
+{% endif %}
+{% endblock %}

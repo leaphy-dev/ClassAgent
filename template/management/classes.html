@@ -1,0 +1,79 @@
+{% extends "management/base.html" %}
+
+{% block title %}{{ page_title }}{% endblock %}
+
+{% block management_content %}
+<section class="hero">
+    <p class="meta">ADMIN · CLASSES</p>
+    <h1>班级管理</h1>
+    <p class="lede">创建教学班，维护科目、学期、任课教师与学生名单。</p>
+</section>
+
+<div class="toolbar">
+    <a class="btn" href="{% url 'core:class_create' %}">新建班级</a>
+
+    <form class="toolbar__search" method="get" role="search">
+        <label class="sr-only" for="class-q">搜索班级</label>
+        <input class="input" id="class-q" name="q" value="{{ q }}" placeholder="搜索名称、科目、学期">
+        <button class="btn btn--ghost" type="submit">搜索</button>
+        {% if q %}
+            <a class="btn btn--ghost" href="{% url 'core:classes' %}">清除</a>
+        {% endif %}
+    </form>
+</div>
+
+<section class="panel" aria-labelledby="classes-title">
+    <div class="panel__head">
+        <h2 id="classes-title">全部教学班</h2>
+        <span class="panel__count">{{ page_obj.paginator.count }} 个</span>
+    </div>
+
+    <div class="table-scroll">
+        <table>
+            <thead>
+                <tr>
+                    <th>名称</th>
+                    <th>编号</th>
+                    <th>科目</th>
+                    <th>学期</th>
+                    <th class="num">学生数</th>
+                    <th>授课教师</th>
+                    <th>操作</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for classroom in classes %}
+                    <tr>
+                        <td>{{ classroom.name|default:"未命名班级" }}</td>
+                        <td><span class="uuid">{{ classroom.serial }}</span></td>
+                        <td>{{ classroom.subject }}</td>
+                        <td>{{ classroom.term }}</td>
+                        <td class="num">{{ classroom.student_count }}</td>
+                        <td>
+                            {% for teaching in classroom.teachings.all %}
+                                {{ teaching.teacher.display_name|default:teaching.teacher.user_id }}{% if not forloop.last %}、{% endif %}
+                            {% empty %}
+                                <span class="muted">未安排</span>
+                            {% endfor %}
+                        </td>
+                        <td>
+                            <div class="row-actions">
+                                <a class="btn btn--ghost btn--small" href="{% url 'core:class_edit' classroom.serial %}">编辑</a>
+                                <a class="btn btn--ghost btn--small" href="{% url 'core:class_members' classroom.serial %}">成员</a>
+                            </div>
+                        </td>
+                    </tr>
+                {% empty %}
+                    <tr>
+                        <td class="empty" colspan="7">
+                            还没有教学班，<a class="link" href="{% url 'core:class_create' %}">现在创建</a>。
+                        </td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+
+{% include "management/_pagination.html" %}
+{% endblock %}

@@ -11,7 +11,7 @@ class UserSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = User
-        fields = ("user_id", "display_name", "role")
+        fields = ("serial", "user_id", "display_name", "role")
         read_only_fields = fields
 
     def get_display_name(self, obj):

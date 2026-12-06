@@ -1,0 +1,106 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}{{ page_title }}{% endblock %}
+
+{% block extra_head %}
+<link rel="stylesheet" href="{% static 'css/management.css' %}">
+{% endblock %}
+
+{% block content %}
+<section class="hero">
+    <p class="meta">ACCOUNT · PROFILE</p>
+    <h1>账号设置</h1>
+    <p class="lede">管理你的显示名称、邮箱和登录密码。角色和启用状态由管理员维护。</p>
+</section>
+
+<section class="panel form-panel">
+    <div class="panel__head">
+        <h2>账号信息</h2>
+    </div>
+
+    <form class="panel__body" method="post">
+        {% csrf_token %}
+
+        {% if form.non_field_errors %}
+            <div class="form-errors" role="alert">
+                {% for error in form.non_field_errors %}
+                    <p>{{ error }}</p>
+                {% endfor %}
+            </div>
+        {% endif %}
+
+        <dl class="settings">
+            <div>
+                <dt>账号 ID</dt>
+                <dd>{{ profile_user.user_id|default:"—" }}</dd>
+            </div>
+            <div>
+                <dt>用户 UUID</dt>
+                <dd class="uuid">{{ profile_user.serial }}</dd>
+            </div>
+            <div>
+                <dt>角色</dt>
+                <dd>{{ profile_user.role_label }}</dd>
+            </div>
+            <div>
+                <dt>状态</dt>
+                <dd>
+                    {% if profile_user.is_active %}
+                        <span class="badge badge--active">启用</span>
+                    {% else %}
+                        <span class="badge badge--inactive">停用</span>
+                    {% endif %}
+                </dd>
+            </div>
+            <div>
+                <dt>最近登录</dt>
+                <dd>
+                    {% if profile_user.last_login %}
+                        {{ profile_user.last_login|date:"Y-m-d H:i" }}
+                    {% else %}
+                        —
+                    {% endif %}
+                </dd>
+            </div>
+        </dl>
+
+        <section class="form-section" aria-labelledby="profile-basic-title">
+            <div class="form-section__head">
+                <h3 id="profile-basic-title">基本资料</h3>
+            </div>
+            <div class="form-grid">
+                {% include "management/_field.html" with field=form.email %}
+                {% include "management/_field.html" with field=form.last_name %}
+                {% include "management/_field.html" with field=form.first_name %}
+            </div>
+        </section>
+
+        <section class="form-section" aria-labelledby="profile-password-title">
+            <div class="form-section__head">
+                <h3 id="profile-password-title">修改密码</h3>
+                <p>留空表示不修改密码。</p>
+            </div>
+            <div class="form-grid">
+                {% include "management/_field.html" with field=form.new_password1 %}
+                {% include "management/_field.html" with field=form.new_password2 %}
+            </div>
+        </section>
+
+        <div class="form-actions">
+            <button class="btn" type="submit">保存</button>
+            <a class="btn btn--ghost" href="{% url 'core:dashboard' %}">返回工作台</a>
+        </div>
+    </form>
+</section>
+
+<section class="panel panel--gap profile-logout">
+    <div class="panel__head">
+        <h2>退出登录</h2>
+    </div>
+    <div class="panel__body profile-logout__body">
+        <p class="muted">退出后需要重新验证身份。</p>
+        <a class="btn btn--ghost btn--danger" href="{% url 'logout' %}">退出登录</a>
+    </div>
+</section>
+{% endblock %}

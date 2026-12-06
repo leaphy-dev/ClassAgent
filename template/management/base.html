@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block extra_head %}
+<link rel="stylesheet" href="{% static 'css/management.css' %}">
+{% endblock %}
+
+{% block content %}
+<div class="dash">
+    {% include "management/_sidebar.html" %}
+    <div class="dash__main">
+        {% block management_content %}{% endblock %}
+    </div>
+</div>
+{% endblock %}

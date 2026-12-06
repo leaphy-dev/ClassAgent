@@ -1,0 +1,106 @@
+{% extends "management/base.html" %}
+
+{% block title %}{{ page_title }}{% endblock %}
+
+{% block management_content %}
+<section class="hero">
+    <p class="meta">ADMIN · USERS</p>
+    <h1>用户管理</h1>
+    <p class="lede">维护账号、角色、启用状态与登录信息。</p>
+</section>
+
+<div class="toolbar">
+    <a class="btn" href="{% url 'core:user_create' %}">新建用户</a>
+
+    <form class="toolbar__search toolbar__filters" method="get" role="search">
+        <label class="sr-only" for="user-q">搜索用户</label>
+        <input class="input" id="user-q" name="q" value="{{ q }}" placeholder="搜索账号、姓名、邮箱">
+
+        <label class="sr-only" for="user-role">角色</label>
+        <select class="select" id="user-role" name="role">
+            <option value="">全部角色</option>
+            {% for value, label in role_choices %}
+                <option value="{{ value }}"{% if role == value %} selected{% endif %}>{{ label }}</option>
+            {% endfor %}
+        </select>
+
+        <label class="sr-only" for="user-status">状态</label>
+        <select class="select" id="user-status" name="status">
+            <option value="">全部状态</option>
+            <option value="active"{% if status == 'active' %} selected{% endif %}>启用</option>
+            <option value="inactive"{% if status == 'inactive' %} selected{% endif %}>停用</option>
+        </select>
+
+        <button class="btn btn--ghost" type="submit">筛选</button>
+        {% if q or role or status %}
+            <a class="btn btn--ghost" href="{% url 'core:users' %}">清除</a>
+        {% endif %}
+    </form>
+</div>
+
+<section class="panel" aria-labelledby="users-title">
+    <div class="panel__head">
+        <h2 id="users-title">全部用户</h2>
+        <span class="panel__count">{{ page_obj.paginator.count }} 个</span>
+    </div>
+
+    <div class="table-scroll">
+        <table>
+            <thead>
+                <tr>
+                    <th>账号 / UUID</th>
+                    <th>姓名</th>
+                    <th>角色</th>
+                    <th>邮箱</th>
+                    <th>状态</th>
+                    <th>最近登录</th>
+                    <th>操作</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for managed_user in users %}
+                    <tr>
+                        <td>
+                            <div class="cell-stack">
+                                <span class="mono">{{ managed_user.user_id|default:"—" }}</span>
+                                <span class="uuid">{{ managed_user.serial }}</span>
+                            </div>
+                        </td>
+                        <td class="nowrap">{{ managed_user.display_name|default:"—" }}</td>
+                        <td><span class="badge badge--role">{{ managed_user.role_label }}</span></td>
+                        <td>{{ managed_user.email|default:"—" }}</td>
+                        <td>
+                            {% if managed_user.is_active %}
+                                <span class="badge badge--active">启用</span>
+                            {% else %}
+                                <span class="badge badge--inactive">停用</span>
+                            {% endif %}
+                        </td>
+                        <td class="muted">
+                            {% if managed_user.last_login %}
+                                {{ managed_user.last_login|date:"Y-m-d H:i" }}
+                            {% else %}
+                                —
+                            {% endif %}
+                        </td>
+                        <td>
+                            <div class="row-actions">
+                                <a class="btn btn--ghost btn--small" href="{% url 'core:user_edit' managed_user.pk %}">编辑</a>
+                                {% if managed_user.pk != user.pk %}
+                                    <a class="btn btn--ghost btn--danger btn--small" href="{% url 'core:user_delete' managed_user.pk %}">删除</a>
+                                {% endif %}
+                            </div>
+                        </td>
+                    </tr>
+                {% empty %}
+                    <tr>
+                        <td class="empty" colspan="7">没有匹配的用户。</td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+
+{% include "management/_pagination.html" %}
+{% endblock %}

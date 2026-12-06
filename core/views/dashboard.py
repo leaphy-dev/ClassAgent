@@ -39,6 +39,7 @@ class DashboardView(LoginRequiredMixin, View):
         # 底部"账户与设置"面板，三种角色共用。
         context["account_rows"] = [
             ("学号 / 工号", user.user_id),
+            ("用户 UUID", user.serial),
             ("姓名", user.display_name()),
             ("邮箱", user.email or "—"),
             ("角色", ROLE_LABEL[audience]),
@@ -68,8 +69,8 @@ class DashboardView(LoginRequiredMixin, View):
             "show_counts": True,
             "show_teachers": True,
             "table_title": "全部教学班",
-            "colspan": 5,
-            "empty_hint": "还没有教学班，可以先到 /admin/ 建一个。",
+            "colspan": 6,
+            "empty_hint": "还没有教学班，请到班级管理创建。",
         }
 
     @staticmethod
@@ -99,7 +100,7 @@ class DashboardView(LoginRequiredMixin, View):
             "show_counts": True,
             "show_teachers": True,
             "table_title": "我的教学班",
-            "colspan": 5,
+            "colspan": 6,
             "empty_hint": "还没有关联的教学班，请联系管理员安排任课。",
         }
 
@@ -143,6 +144,6 @@ class DashboardView(LoginRequiredMixin, View):
             "show_counts": False,
             "show_teachers": True,
             "table_title": "我的教学班",
-            "colspan": 4,
+            "colspan": 5,
             "empty_hint": "还没有已选的教学班，请联系管理员安排选课。",
         }

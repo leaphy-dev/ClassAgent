@@ -1,0 +1,98 @@
+{% extends "management/base.html" %}
+
+{% block title %}{{ page_title }}{% endblock %}
+
+{% block management_content %}
+<section class="hero">
+    <p class="meta">ADMIN · CLASS · {{ classroom.serial }}</p>
+    <h1>{{ classroom.name|default:"未命名班级" }}</h1>
+    <p class="lede">{{ classroom.subject }} · {{ classroom.term }} · 管理任课教师与学生名单。</p>
+
+    <div class="toolbar__actions">
+        <a class="btn btn--ghost" href="{% url 'core:class_edit' classroom.serial %}">编辑班级</a>
+        <a class="btn btn--ghost" href="{% url 'core:classes' %}">返回班级列表</a>
+    </div>
+</section>
+
+<div class="member-grid">
+    <section class="panel member-panel" aria-labelledby="teachers-title">
+        <div class="panel__head">
+            <h2 id="teachers-title">任课教师</h2>
+            <span class="panel__count">{{ teachers|length }} 位</span>
+        </div>
+
+        <div class="panel__body">
+            <ul class="member-list">
+                {% for teaching in teachers %}
+                    <li class="member-row">
+                        <div class="member-row__identity">
+                            <strong>{{ teaching.teacher.display_name|default:teaching.teacher.user_id }}</strong>
+                            <span class="member-row__meta">{{ teaching.teacher.user_id }} · {{ teaching.teacher.role_label }}</span>
+                        </div>
+
+                        <form method="post">
+                            {% csrf_token %}
+                            <input type="hidden" name="action" value="remove_teachers">
+                            <input type="hidden" name="member_id" value="{{ teaching.teacher.pk }}">
+                            <button class="btn btn--ghost btn--danger btn--small" type="submit">移除</button>
+                        </form>
+                    </li>
+                {% empty %}
+                    <li class="member-empty">还没有任课教师。</li>
+                {% endfor %}
+            </ul>
+
+            {% if teacher_available %}
+                <form class="member-add" method="post">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="add_teachers">
+                    {% include "management/_field.html" with field=teacher_form.members %}
+                    <button class="btn" type="submit">添加教师</button>
+                </form>
+            {% else %}
+                <p class="member-empty">没有可添加的教师账号。</p>
+            {% endif %}
+        </div>
+    </section>
+
+    <section class="panel member-panel" aria-labelledby="students-title">
+        <div class="panel__head">
+            <h2 id="students-title">学生名单</h2>
+            <span class="panel__count">{{ students|length }} 位</span>
+        </div>
+
+        <div class="panel__body">
+            <ul class="member-list">
+                {% for enrollment in students %}
+                    <li class="member-row">
+                        <div class="member-row__identity">
+                            <strong>{{ enrollment.student.display_name|default:enrollment.student.user_id }}</strong>
+                            <span class="member-row__meta">{{ enrollment.student.user_id }} · {{ enrollment.student.role_label }}</span>
+                        </div>
+
+                        <form method="post">
+                            {% csrf_token %}
+                            <input type="hidden" name="action" value="remove_students">
+                            <input type="hidden" name="member_id" value="{{ enrollment.student.pk }}">
+                            <button class="btn btn--ghost btn--danger btn--small" type="submit">移除</button>
+                        </form>
+                    </li>
+                {% empty %}
+                    <li class="member-empty">还没有学生。</li>
+                {% endfor %}
+            </ul>
+
+            {% if student_available %}
+                <form class="member-add" method="post">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="add_students">
+                    {% include "management/_field.html" with field=student_form.members %}
+                    <button class="btn" type="submit">添加学生</button>
+                </form>
+            {% else %}
+                <p class="member-empty">没有可添加的学生账号。</p>
+            {% endif %}
+        </div>
+    </section>
+</div>
+{% endblock %}

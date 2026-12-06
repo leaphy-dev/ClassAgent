@@ -44,7 +44,7 @@
 
         <div class="rail__context">
             <p class="rail__context-title">当前上下文</p>
-            <p class="rail__context-text">2026-2027 秋季学期 · {{ user.get_role_display }}视角</p>
+            <p class="rail__context-text">Role: {{ user.get_role_display }}</p>
         </div>
     </aside>
 
@@ -74,37 +74,37 @@
         <div class="chat__log" data-log role="log" aria-label="对话记录">
             <div class="log__inner">
 
-                <section class="welcome" data-welcome hidden>
-                    <p class="meta">CLASSAGENT · 智能体</p>
-                    <h2 class="welcome__title">今天想聊点什么？</h2>
-                    <p class="welcome__lede">
-                        我能结合你的教学班、选课和学期安排回答问题。挑一个下面的话题，或者直接输入。
-                    </p>
-
-                    <div class="prompts">
-                        <button class="prompt" type="button" data-prompt="我这学期选了哪些课？">
-                            <span class="prompt__no">01</span>
-                            <span class="prompt__text">我这学期选了哪些课？</span>
-                            <svg class="prompt__go" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="square" aria-hidden="true" focusable="false">
-                                <path d="M5 12h13M12 5l7 7-7 7"></path>
-                            </svg>
-                        </button>
-                        <button class="prompt" type="button" data-prompt="数据结构的考核方式是什么？">
-                            <span class="prompt__no">02</span>
-                            <span class="prompt__text">数据结构的考核方式是什么？</span>
-                            <svg class="prompt__go" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="square" aria-hidden="true" focusable="false">
-                                <path d="M5 12h13M12 5l7 7-7 7"></path>
-                            </svg>
-                        </button>
-                        <button class="prompt" type="button" data-prompt="第 6 周的作业是什么？">
-                            <span class="prompt__no">03</span>
-                            <span class="prompt__text">第 6 周的作业是什么？</span>
-                            <svg class="prompt__go" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="square" aria-hidden="true" focusable="false">
-                                <path d="M5 12h13M12 5l7 7-7 7"></path>
-                            </svg>
-                        </button>
-                    </div>
-                </section>
+{#                <section class="welcome" data-welcome hidden>#}
+{#                    <p class="meta">CLASSAGENT · 智能体</p>#}
+{#                    <h2 class="welcome__title">今天想聊点什么？</h2>#}
+{#                    <p class="welcome__lede">#}
+{#                        我能结合你的教学班、选课和学期安排回答问题。挑一个下面的话题，或者直接输入。#}
+{#                    </p>#}
+{##}
+{#                    <div class="prompts">#}
+{#                        <button class="prompt" type="button" data-prompt="我这学期选了哪些课？">#}
+{#                            <span class="prompt__no">01</span>#}
+{#                            <span class="prompt__text">我这学期选了哪些课？</span>#}
+{#                            <svg class="prompt__go" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="square" aria-hidden="true" focusable="false">#}
+{#                                <path d="M5 12h13M12 5l7 7-7 7"></path>#}
+{#                            </svg>#}
+{#                        </button>#}
+{#                        <button class="prompt" type="button" data-prompt="数据结构的考核方式是什么？">#}
+{#                            <span class="prompt__no">02</span>#}
+{#                            <span class="prompt__text">数据结构的考核方式是什么？</span>#}
+{#                            <svg class="prompt__go" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="square" aria-hidden="true" focusable="false">#}
+{#                                <path d="M5 12h13M12 5l7 7-7 7"></path>#}
+{#                            </svg>#}
+{#                        </button>#}
+{#                        <button class="prompt" type="button" data-prompt="第 6 周的作业是什么？">#}
+{#                            <span class="prompt__no">03</span>#}
+{#                            <span class="prompt__text">第 6 周的作业是什么？</span>#}
+{#                            <svg class="prompt__go" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="square" aria-hidden="true" focusable="false">#}
+{#                                <path d="M5 12h13M12 5l7 7-7 7"></path>#}
+{#                            </svg>#}
+{#                        </button>#}
+{#                    </div>#}
+{#                </section>#}
 
                 <div class="log__messages" data-messages></div>
             </div>

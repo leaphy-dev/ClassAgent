@@ -70,7 +70,7 @@ def _sse(name, data):
 class StreamView(LoginRequiredMixin, View):
     def _stream(self, request, conversation, assistant, query, client):
         started = time.monotonic()
-        dify_user = f"ca-{request.user.user_id}"
+        dify_user = f"ca-{request.user.pk}" # 使用主键
         buffer = []
         usage = {}
         state = {"finished": False}

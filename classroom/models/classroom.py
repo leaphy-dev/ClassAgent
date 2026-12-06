@@ -1,3 +1,5 @@
+import uuid
+
 from django.conf import settings
 from django.db import models
 
@@ -9,12 +11,11 @@ class Classroom(models.Model):
     objects = ClassroomManager()
 
     serial = models.UUIDField(
-        primary_key=True, # 这是教学班主键
-        verbose_name="serial",
+        primary_key=True,
+        default=uuid.uuid4,
+        verbose_name="班级 UUID",
         db_column="serial",
-        max_length=32,
-        unique=True,
-        editable=False, # 这个字段不得随意改动
+        editable=False,
         help_text="Class serial, like a student ID.",
     )
 
@@ -53,13 +54,4 @@ class Classroom(models.Model):
         verbose_name_plural = "class rooms"
 
     def __str__(self) -> str:
-        return f"{self.serial} ({self.subject}, {self.term})"
-
-    @property
-    def short_serial(self) -> str:
-        """页面上展示用的短编号。
-
-        serial 是 UUID 主键，完整长度 36 位，直接塞进表格会撑破列宽。
-        这里只取前 8 位，完整值仍可通过 serial 取到。
-        """
-        return str(self.serial)[:8]
+        return f"{self.name or self.serial} ({self.subject}, {self.term})"

@@ -2,28 +2,22 @@
 
 {% block title %}{{ page_title }}{% endblock %}
 
-{% block topbar_actions %}
-    <details class="namebox">
-        <summary class="btn btn--ghost namebox__toggle">更改名称</summary>
-        <form class="namebox__panel" method="post" action="{% url 'core:update_name' %}">
-            {% csrf_token %}
-            <label class="namebox__label" for="display-name">新的显示名称</label>
-            <input class="namebox__input" id="display-name" name="display_name" type="text"
-                   value="{{ user.display_name }}" maxlength="150" required>
-            <button class="btn namebox__save" type="submit">保存</button>
-        </form>
-    </details>
-{% endblock %}
-
 {% block content %}
 <div class="dash">
 
     <aside class="dash__side" aria-label="管理导航">
-        <p class="dash__side-title">管理</p>
+        <p class="dash__side-title">导航</p>
         <nav class="dash__nav">
-            <a class="dash__link" href="/admin/user/user/">用户管理</a>
-            <a class="dash__link" href="/admin/classroom/classroom/">班级管理</a>
+            <a class="dash__link is-active" href="{% url 'core:dashboard' %}">工作台</a>
         </nav>
+
+        {% if audience == "admin" %}
+            <p class="dash__side-title dash__side-title--gap">管理</p>
+            <nav class="dash__nav">
+                <a class="dash__link" href="{% url 'core:classes' %}">班级管理</a>
+                <a class="dash__link" href="{% url 'core:users' %}">用户管理</a>
+            </nav>
+        {% endif %}
     </aside>
 
     <div class="dash__main">
@@ -46,12 +40,18 @@
         <section class="panel" aria-labelledby="classes-title">
             <div class="panel__head">
                 <h2 id="classes-title">{{ table_title }}</h2>
-                <span class="panel__count">{{ classes|length }} 个教学班</span>
+                <div class="panel__actions">
+                    <span class="panel__count">{{ classes|length }} 个教学班</span>
+                    {% if audience == "admin" %}
+                        <a class="btn btn--ghost" href="{% url 'core:class_create' %}">新建班级</a>
+                    {% endif %}
+                </div>
             </div>
             <div class="table-scroll">
                 <table>
                     <thead>
                         <tr>
+                            <th>班级</th>
                             <th>编号</th>
                             <th>科目</th>
                             <th>学期</th>
@@ -62,7 +62,8 @@
                     <tbody>
                         {% for klass in classes %}
                             <tr>
-                                <td class="mono" title="{{ klass.serial }}">{{ klass.short_serial }}</td>
+                                <td>{{ klass.name|default:"未命名班级" }}</td>
+                                <td><span class="uuid">{{ klass.serial }}</span></td>
                                 <td>{{ klass.subject }}</td>
                                 <td>{{ klass.term }}</td>
                                 {% if show_counts %}
@@ -90,7 +91,7 @@
 
         <section class="panel panel--gap" aria-labelledby="settings-title">
             <div class="panel__head">
-                <h2 id="settings-title">账户与设置</h2>
+                <h2 id="settings-title">账户信息</h2>
             </div>
             <dl class="settings">
                 {% for label, value in account_rows %}
@@ -100,12 +101,6 @@
                     </div>
                 {% endfor %}
             </dl>
-            <div class="settings__actions">
-                {% if user.is_staff or user.is_superuser %}
-                    <a class="btn btn--ghost" href="/admin/">后台管理</a>
-                {% endif %}
-                <a class="btn btn--ghost" href="{% url 'logout' %}">退出登录</a>
-            </div>
         </section>
     </div>
 </div>

@@ -1,7 +1,35 @@
 from django.contrib import messages
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.shortcuts import redirect
+from django.urls import reverse
 from django.views import View
+from django.views.generic import UpdateView
+
+from ..forms import ProfileForm
+
+
+class ProfileView(LoginRequiredMixin, UpdateView):
+    """Current user's own account settings."""
+
+    form_class = ProfileForm
+    template_name = "profile.html"
+    context_object_name = "profile_user"
+
+    def get_object(self, queryset=None):
+        return self.request.user
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context["page_title"] = "账号设置 · ClassAgent"
+        return context
+
+    def get_success_url(self):
+        return reverse("core:profile")
+
+    def form_valid(self, form):
+        response = super().form_valid(form)
+        messages.success(self.request, "账号信息已更新。")
+        return response
 
 
 class UpdateDisplayNameView(LoginRequiredMixin, View):

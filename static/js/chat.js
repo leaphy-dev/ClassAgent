@@ -15,7 +15,7 @@
     var els = {
         log: root.querySelector('[data-log]'),
         messages: root.querySelector('[data-messages]'),
-        welcome: root.querySelector('[data-welcome]'),
+        // welcome: root.querySelector('[data-welcome]'),
         input: root.querySelector('[data-input]'),
         form: root.querySelector('[data-composer]'),
         send: root.querySelector('[data-send]'),
@@ -393,7 +393,7 @@
     /* ============================== 空态 / 会话 ============================== */
 
     function setEmpty(on) {
-        els.welcome.hidden = !on;
+        // els.welcome.hidden = !on;
         els.log.classList.toggle('is-empty', on);
     }
 
