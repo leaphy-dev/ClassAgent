@@ -1,0 +1,90 @@
+{% extends "management/base.html" %}
+
+{% block title %}{{ page_title }}{% endblock %}
+
+{% block management_content %}
+<section class="hero">
+    <p class="meta">STUDENT · ASSIGNMENT · {{ classroom.serial }}</p>
+    <h1>{{ assignment.title }}</h1>
+    <p class="lede">{{ assignment.content|default:"暂无题目内容" }}</p>
+    <p class="meta">
+        {{ classroom.name|default:"未命名班级" }} ·
+        {{ assignment.get_question_type_display }} ·
+        {{ assignment.created_by.display_name|default:assignment.created_by.user_id }} ·
+        {{ assignment.created_at|date:"Y-m-d H:i" }}
+    </p>
+
+    <div class="toolbar__actions">
+        <a class="btn btn--ghost btn--small" href="{% url 'core:student_assignments' %}?class={{ classroom.serial }}">返回本班作业列表</a>
+    </div>
+</section>
+
+<section class="panel form-panel" aria-labelledby="answer-title">
+    <div class="panel__head">
+        <h2 id="answer-title">完成作业</h2>
+        {% if submission.returned_at %}
+            <span class="badge badge--danger">已打回</span>
+        {% elif submission.graded_at %}
+            <span class="badge badge--active">已批改 · {{ submission.score }} 分</span>
+        {% elif submission %}
+            <span class="badge badge--role">已提交</span>
+        {% else %}
+            <span class="badge badge--inactive">未提交</span>
+        {% endif %}
+    </div>
+
+    <div class="panel__body">
+        {% if submission.graded_at %}
+            <div class="submission-answer">{{ submission.answer|default:"未填写答案" }}</div>
+            <dl class="settings" style="margin-top: var(--ak-space-4);">
+                <div>
+                    <dt>得分</dt>
+                    <dd>{{ submission.score }}</dd>
+                </div>
+                <div>
+                    <dt>评语</dt>
+                    <dd>{{ submission.feedback|default:"暂无评语" }}</dd>
+                </div>
+                <div>
+                    <dt>批改时间</dt>
+                    <dd>{{ submission.graded_at|date:"Y-m-d H:i" }}</dd>
+                </div>
+            </dl>
+            <p class="muted" style="margin-top: var(--ak-space-4);">作业已批改，答案不可再修改。</p>
+        {% else %}
+            {% if submission.returned_at %}
+                <div class="form-errors" role="alert">
+                    <p>作业已被打回：{{ submission.return_reason }}</p>
+                    <p>请修改答案后重新提交。</p>
+                </div>
+            {% endif %}
+
+            {% if can_answer %}
+                <form method="post">
+                    {% csrf_token %}
+
+                    {% if form.non_field_errors %}
+                        <div class="form-errors" role="alert">
+                            {% for error in form.non_field_errors %}
+                                <p>{{ error }}</p>
+                            {% endfor %}
+                        </div>
+                    {% endif %}
+
+                    <div class="form-stack">
+                        {% include "management/_field.html" with field=form.answer %}
+                    </div>
+
+                    <div class="form-actions">
+                        <button class="btn" type="submit">{% if submission.returned_at %}重新提交答案{% elif submission %}更新答案{% else %}提交作业{% endif %}</button>
+                        <a class="btn btn--ghost" href="{% url 'core:student_assignments' %}?class={{ classroom.serial }}">返回本班作业列表</a>
+                    </div>
+                </form>
+            {% else %}
+                <div class="submission-answer">{{ submission.answer|default:"未填写答案" }}</div>
+                <p class="muted" style="margin-top: var(--ak-space-4);">作业已提交，该作业不允许提交后修改。</p>
+            {% endif %}
+        {% endif %}
+    </div>
+</section>
+{% endblock %}

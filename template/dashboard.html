@@ -11,11 +11,22 @@
             <a class="dash__link is-active" href="{% url 'core:dashboard' %}">工作台</a>
         </nav>
 
-        {% if audience == "admin" %}
+        {% if audience == "student" %}
+            <p class="dash__side-title dash__side-title--gap">学习</p>
+            <nav class="dash__nav">
+                <a class="dash__link" href="{% url 'core:student_classes' %}">班级列表</a>
+                <a class="dash__link" href="{% url 'core:student_assignments' %}">作业列表</a>
+            </nav>
+        {% endif %}
+
+        {% if audience == "admin" or audience == "teacher" %}
             <p class="dash__side-title dash__side-title--gap">管理</p>
             <nav class="dash__nav">
                 <a class="dash__link" href="{% url 'core:classes' %}">班级管理</a>
-                <a class="dash__link" href="{% url 'core:users' %}">用户管理</a>
+                {% if audience == "admin" %}
+                    <a class="dash__link" href="{% url 'core:users' %}">用户管理</a>
+                    <a class="dash__link" href="{% url 'core:settings' %}">系统设置</a>
+                {% endif %}
             </nav>
         {% endif %}
     </aside>

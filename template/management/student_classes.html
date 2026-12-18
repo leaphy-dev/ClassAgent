@@ -1,0 +1,49 @@
+{% extends "management/base.html" %}
+
+{% block title %}{{ page_title }}{% endblock %}
+
+{% block management_content %}
+<section class="hero">
+    <p class="meta">STUDENT · CLASSES</p>
+    <h1>班级列表</h1>
+    <p class="lede">查看你已加入的教学班与授课教师。</p>
+</section>
+
+<section class="panel" aria-labelledby="student-classes-title">
+    <div class="panel__head">
+        <h2 id="student-classes-title">我的班级</h2>
+        <span class="panel__count">{{ classes|length }} 个教学班</span>
+    </div>
+
+    <div class="panel__body">
+        <ul class="member-list">
+            {% for classroom in classes %}
+                <li class="member-row">
+                    <div class="member-row__identity">
+                        <strong>{{ classroom.name|default:"未命名班级" }}</strong>
+                        <span class="member-row__meta">
+                            {{ classroom.subject|default:"未设置科目" }} ·
+                            {{ classroom.term|default:"未设置学期" }} ·
+                            {{ classroom.assignment_count }} 份作业
+                        </span>
+                        <span class="member-row__meta">
+                            授课教师：
+                            {% for teaching in classroom.teachings.all %}
+                                {{ teaching.teacher.display_name|default:teaching.teacher.user_id }}{% if not forloop.last %}、{% endif %}
+                            {% empty %}
+                                未安排
+                            {% endfor %}
+                        </span>
+                    </div>
+
+                    <div class="row-actions">
+                        <a class="btn btn--ghost btn--small" href="{% url 'core:student_class_detail' classroom.serial %}">进入班级</a>
+                    </div>
+                </li>
+            {% empty %}
+                <li class="member-empty">还没有已选的教学班，请联系管理员安排选课。</li>
+            {% endfor %}
+        </ul>
+    </div>
+</section>
+{% endblock %}

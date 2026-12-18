@@ -1,10 +1,14 @@
-import uuid
+﻿import uuid
 
 from django.contrib.auth import get_user_model
+from django.core.cache import cache
 from django.test import TestCase
 from django.urls import reverse
+from django.utils import timezone
 
-from classroom.models import Classroom, Enrollment, Teaching
+from classroom.models import Assignment, Classroom, Enrollment, Submission, Teaching
+from core.models import RuntimeSetting
+from core.services import RuntimeSettingService
 from user.models.enum import UserRole
 
 User = get_user_model()
@@ -31,6 +35,9 @@ class ManagementPageTests(TestCase):
             password="pass12345",
             role=UserRole.STUDENT,
         )
+
+    def setUp(self):
+        cache.clear()
 
     def test_non_admin_is_redirected(self):
         self.client.force_login(self.student)
@@ -370,3 +377,1162 @@ class ManagementPageTests(TestCase):
         response = self.client.get(reverse("core:classes"))
 
         self.assertContains(response, str(classroom.serial))
+
+    def test_runtime_setting_service_is_singleton(self):
+        self.assertIs(RuntimeSettingService(), RuntimeSettingService())
+
+    def test_runtime_setting_defaults(self):
+        self.assertTrue(RuntimeSettingService().get("dify.enabled"))
+        self.assertEqual(RuntimeSettingService().get("dify.chatflow.api_base"), "")
+
+    def test_runtime_setting_set_and_get(self):
+        RuntimeSettingService().set(
+            "dify.chatflow.api_base",
+            " https://dify.example.com/v1 ",
+            actor=self.admin,
+        )
+
+        self.assertEqual(
+            RuntimeSettingService().get("dify.chatflow.api_base"),
+            "https://dify.example.com/v1",
+        )
+        row = RuntimeSetting.objects.get(pk="dify.chatflow.api_base")
+        self.assertEqual(row.updated_by, self.admin)
+
+    def test_settings_page_accessible_to_admin(self):
+        self.client.force_login(self.admin)
+
+        response = self.client.get(reverse("core:settings"))
+
+        self.assertEqual(response.status_code, 200)
+
+    def test_non_admin_cannot_open_settings(self):
+        self.client.force_login(self.student)
+
+        response = self.client.get(reverse("core:settings"))
+
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response.url, reverse("core:dashboard"))
+
+    def test_update_settings(self):
+        self.client.force_login(self.admin)
+
+        response = self.client.post(
+            reverse("core:settings"),
+            {
+                "enabled": "on",
+                "chatflow_api_base": "https://dify.example.com/v1",
+                "chatflow_api_key": "secret-key",
+                "welcome_text": "欢迎使用班级助手",
+            },
+        )
+
+        self.assertEqual(response.status_code, 302)
+        self.assertTrue(RuntimeSettingService().get("dify.enabled"))
+        self.assertEqual(
+            RuntimeSettingService().get("dify.chatflow.api_base"),
+            "https://dify.example.com/v1",
+        )
+        self.assertEqual(RuntimeSettingService().get("dify.chatflow.api_key"), "secret-key")
+        self.assertEqual(
+            RuntimeSettingService().get("assistant.welcome_text"),
+            "欢迎使用班级助手",
+        )
+
+    def test_workflow_settings_save_and_blank_key_keeps_existing(self):
+        self.client.force_login(self.admin)
+        payload = {
+            "enabled": "on",
+            "chatflow_api_base": "",
+            "chatflow_api_key": "",
+            "workflow_assignment_generate_api_base": "https://workflow.example.com/v1",
+            "workflow_assignment_generate_api_key": "workflow-secret",
+            "welcome_text": "",
+        }
+
+        response = self.client.post(reverse("core:settings"), payload)
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(
+            RuntimeSettingService().get(
+                "dify.workflow.assignment_generate.api_base"
+            ),
+            "https://workflow.example.com/v1",
+        )
+        self.assertEqual(
+            RuntimeSettingService().get(
+                "dify.workflow.assignment_generate.api_key"
+            ),
+            "workflow-secret",
+        )
+
+        payload["workflow_assignment_generate_api_key"] = ""
+        response = self.client.post(reverse("core:settings"), payload)
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(
+            RuntimeSettingService().get(
+                "dify.workflow.assignment_generate.api_key"
+            ),
+            "workflow-secret",
+        )
+
+    def test_ai_generate_assignment_calls_workflow(self):
+        import json
+        from unittest.mock import patch
+
+        from assistant.dify import DifyClient
+
+        self.client.force_login(self.admin)
+        classroom = Classroom.objects.create(
+            serial=uuid.uuid4(),
+            name="AI 出题班",
+            subject="数学",
+            term="2026-秋",
+            created_by=self.admin,
+        )
+        captured = {}
+
+        class FakeClient:
+            def run_workflow(self, *, inputs, user):
+                captured["inputs"] = inputs
+                captured["user"] = user
+                return {"title": "AI 标题", "content": "AI 题目内容"}
+
+        with patch.object(
+            DifyClient,
+            "for_workflow",
+            return_value=FakeClient(),
+        ) as for_workflow:
+            response = self.client.post(
+                reverse(
+                    "core:class_assignment_ai_generate",
+                    kwargs={"serial": classroom.serial},
+                ),
+                data=json.dumps({"requirement": "出一道基础题"}),
+                content_type="application/json",
+            )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            response.json(),
+            {"title": "AI 标题", "content": "AI 题目内容"},
+        )
+        for_workflow.assert_called_once_with("assignment_generate")
+        self.assertEqual(captured["inputs"]["subject"], "数学")
+        self.assertEqual(captured["inputs"]["term"], "2026-秋")
+        self.assertEqual(captured["inputs"]["class_name"], "AI 出题班")
+        self.assertEqual(captured["inputs"]["question_type"], "简答题")
+        self.assertEqual(captured["inputs"]["requirement"], "出一道基础题")
+        self.assertTrue(captured["user"].startswith("ca-"))
+        self.assertFalse(Assignment.objects.filter(classroom=classroom).exists())
+
+    def test_ai_generate_assignment_validates_requirement(self):
+        self.client.force_login(self.admin)
+        classroom = Classroom.objects.create(
+            serial=uuid.uuid4(),
+            name="AI 校验班",
+            subject="数学",
+            term="2026-秋",
+            created_by=self.admin,
+        )
+        url = reverse(
+            "core:class_assignment_ai_generate",
+            kwargs={"serial": classroom.serial},
+        )
+
+        response = self.client.post(
+            url,
+            data='{"requirement": ""}',
+            content_type="application/json",
+        )
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(response.json()["detail"], "请填写出题要求。")
+
+        response = self.client.post(
+            url,
+            data="not-json",
+            content_type="application/json",
+        )
+        self.assertEqual(response.status_code, 400)
+
+    def test_ai_generate_assignment_reports_workflow_not_configured(self):
+        import json
+        from unittest.mock import patch
+
+        from assistant.dify import DifyClient, DifyError
+
+        self.client.force_login(self.admin)
+        classroom = Classroom.objects.create(
+            serial=uuid.uuid4(),
+            name="AI 未配置班",
+            subject="数学",
+            term="2026-秋",
+            created_by=self.admin,
+        )
+        url = reverse(
+            "core:class_assignment_ai_generate",
+            kwargs={"serial": classroom.serial},
+        )
+
+        with patch.object(
+            DifyClient,
+            "for_workflow",
+            side_effect=DifyError("not_configured", "not configured"),
+        ):
+            response = self.client.post(
+                url,
+                data=json.dumps({"requirement": "出题"}),
+                content_type="application/json",
+            )
+
+        self.assertEqual(response.status_code, 503)
+        self.assertIn("AI 出题工作流尚未配置", response.json()["detail"])
+
+        self.client.force_login(self.student)
+        response = self.client.post(
+            url,
+            data=json.dumps({"requirement": "出题"}),
+            content_type="application/json",
+        )
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response.url, reverse("core:dashboard"))
+
+    def test_email_settings_save_and_blank_password_keeps_existing(self):
+        self.client.force_login(self.admin)
+        payload = {
+            "enabled": "on",
+            "chatflow_api_base": "",
+            "chatflow_api_key": "",
+            "welcome_text": "",
+            "email_enabled": "on",
+            "email_host": "smtp.example.com",
+            "email_port": "465",
+            "email_username": "mailer@example.com",
+            "email_password": "mail-secret",
+            "email_use_tls": "on",
+            "email_from_email": "noreply@example.com",
+        }
+
+        response = self.client.post(reverse("core:settings"), payload)
+        self.assertEqual(response.status_code, 302)
+        self.assertTrue(RuntimeSettingService().get("email.enabled"))
+        self.assertEqual(RuntimeSettingService().get("email.host"), "smtp.example.com")
+        self.assertEqual(RuntimeSettingService().get("email.port"), "465")
+        self.assertEqual(RuntimeSettingService().get("email.password"), "mail-secret")
+
+        payload["email_password"] = ""
+        payload["email_port"] = ""
+        response = self.client.post(reverse("core:settings"), payload)
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(RuntimeSettingService().get("email.password"), "mail-secret")
+        self.assertEqual(RuntimeSettingService().get("email.port"), "587")
+
+    def test_invalid_email_port_is_rejected(self):
+        self.client.force_login(self.admin)
+
+        response = self.client.post(
+            reverse("core:settings"),
+            {
+                "enabled": "on",
+                "chatflow_api_base": "",
+                "chatflow_api_key": "",
+                "welcome_text": "",
+                "email_enabled": "on",
+                "email_host": "smtp.example.com",
+                "email_port": "abc",
+            },
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "端口必须是 1 到 65535 之间的数字。")
+
+    def test_email_service_sends_html_test_message(self):
+        from unittest.mock import patch
+
+        from core.services import EmailService, RuntimeSettingService
+
+        RuntimeSettingService().set("email.host", "smtp.example.com")
+        RuntimeSettingService().set("email.port", "587")
+        RuntimeSettingService().set("email.from_email", "noreply@example.com")
+
+        sent = []
+
+        class FakeConnection:
+            def send_messages(self, messages):
+                sent.extend(messages)
+                return len(messages)
+
+        with patch.object(
+            EmailService,
+            "_connection",
+            return_value=(FakeConnection(), "noreply@example.com"),
+        ):
+            EmailService.send_test("tester@example.com")
+
+        self.assertEqual(len(sent), 1)
+        self.assertEqual(sent[0].to, ["tester@example.com"])
+        self.assertEqual(sent[0].from_email, "noreply@example.com")
+        self.assertEqual(sent[0].subject, "ClassAgent 测试邮件")
+        html = sent[0].alternatives[0][0]
+        self.assertIn("邮箱服务器测试", html)
+
+    def test_send_test_email(self):
+        from unittest.mock import patch
+
+        self.client.force_login(self.admin)
+
+        with patch("core.views.settings.EmailService.send_test") as send_test:
+            response = self.client.post(
+                reverse("core:settings"),
+                {
+                    "action": "send_test_email",
+                    "to_email": "tester@example.com",
+                },
+            )
+
+        self.assertEqual(response.status_code, 302)
+        send_test.assert_called_once_with("tester@example.com")
+
+    def test_send_test_email_reports_failure(self):
+        from unittest.mock import patch
+
+        from core.services import EmailNotConfigured
+
+        self.client.force_login(self.admin)
+
+        with patch(
+            "core.views.settings.EmailService.send_test",
+            side_effect=EmailNotConfigured("请先配置并保存 SMTP 服务器。"),
+        ):
+            response = self.client.post(
+                reverse("core:settings"),
+                {
+                    "action": "send_test_email",
+                    "to_email": "tester@example.com",
+                },
+                follow=True,
+            )
+
+        self.assertContains(response, "测试邮件发送失败")
+
+    def test_send_test_email_rejects_invalid_address(self):
+        self.client.force_login(self.admin)
+
+        response = self.client.post(
+            reverse("core:settings"),
+            {
+                "action": "send_test_email",
+                "to_email": "not-an-email",
+            },
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "请输入有效的邮箱地址。")
+
+    def test_settings_export_and_import(self):
+        import io
+        import json
+
+        self.client.force_login(self.admin)
+        RuntimeSettingService().set("dify.chatflow.api_base", "https://dify.example.com/v1")
+        RuntimeSettingService().set("assistant.welcome_text", "欢迎")
+
+        response = self.client.get(reverse("core:settings_export"))
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("attachment", response["Content-Disposition"])
+        payload = json.loads(response.content.decode("utf-8"))
+        self.assertEqual(payload["settings"]["dify.chatflow.api_base"], "https://dify.example.com/v1")
+        self.assertEqual(payload["settings"]["assistant.welcome_text"], "欢迎")
+
+        import_payload = json.dumps(
+            {
+                "version": 1,
+                "settings": {
+                    "dify.chatflow.api_base": "https://new.example.com/v1",
+                    "email.enabled": True,
+                    "unknown.key": "ignored",
+                },
+            }
+        ).encode("utf-8")
+        upload = io.BytesIO(import_payload)
+        upload.name = "settings.json"
+
+        response = self.client.post(
+            reverse("core:settings_import"),
+            {"file": upload},
+        )
+
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(
+            RuntimeSettingService().get("dify.chatflow.api_base"),
+            "https://new.example.com/v1",
+        )
+        self.assertTrue(RuntimeSettingService().get("email.enabled"))
+
+    def test_settings_import_rejects_invalid_file(self):
+        import io
+
+        self.client.force_login(self.admin)
+        upload = io.BytesIO(b"not json")
+        upload.name = "bad.json"
+
+        response = self.client.post(
+            reverse("core:settings_import"),
+            {"file": upload},
+            follow=True,
+        )
+
+        self.assertContains(response, "配置文件不是有效的 JSON")
+
+    def test_non_admin_cannot_import_or_export_settings(self):
+        self.client.force_login(self.student)
+
+        for name in ("core:settings_export", "core:settings_import"):
+            response = self.client.get(reverse(name))
+            self.assertEqual(response.status_code, 302)
+            self.assertEqual(response.url, reverse("core:dashboard"))
+
+    def test_blank_api_key_keeps_existing(self):
+        RuntimeSettingService().set("dify.chatflow.api_key", "existing-key", actor=self.admin)
+        self.client.force_login(self.admin)
+
+        response = self.client.post(
+            reverse("core:settings"),
+            {
+                "enabled": "on",
+                "chatflow_api_base": "",
+                "chatflow_api_key": "",
+                "welcome_text": "",
+            },
+        )
+
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(RuntimeSettingService().get("dify.chatflow.api_key"), "existing-key")
+
+    def test_teacher_can_manage_taught_class(self):
+        classroom = Classroom.objects.create(
+            serial=uuid.uuid4(),
+            name="教师管理班",
+            subject="数学",
+            term="2026-秋",
+            created_by=self.admin,
+        )
+        Teaching.objects.create(classroom=classroom, teacher=self.teacher)
+        self.client.force_login(self.teacher)
+
+        response = self.client.get(reverse("core:classes"))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "教师管理班")
+
+        for name in (
+            "core:class_edit",
+            "core:class_members",
+            "core:class_assignments",
+            "core:class_assignment_create",
+        ):
+            response = self.client.get(
+                reverse(name, kwargs={"serial": classroom.serial})
+            )
+            self.assertEqual(response.status_code, 200, name)
+
+    def test_teacher_cannot_manage_other_class(self):
+        classroom = Classroom.objects.create(
+            serial=uuid.uuid4(),
+            name="管理员班级",
+            subject="数学",
+            term="2026-秋",
+            created_by=self.admin,
+        )
+        self.client.force_login(self.teacher)
+
+        for name in (
+            "core:class_edit",
+            "core:class_members",
+            "core:class_assignments",
+            "core:class_assignment_create",
+        ):
+            response = self.client.get(
+                reverse(name, kwargs={"serial": classroom.serial})
+            )
+            self.assertEqual(response.status_code, 404, name)
+
+    def test_teacher_cannot_open_admin_pages(self):
+        self.client.force_login(self.teacher)
+
+        for name in ("core:users", "core:settings", "core:class_create"):
+            response = self.client.get(reverse(name))
+            self.assertEqual(response.status_code, 302, name)
+            self.assertEqual(response.url, reverse("core:dashboard"))
+
+    def test_class_management_sidebar(self):
+        classroom = Classroom.objects.create(
+            serial=uuid.uuid4(),
+            name="侧边栏班级",
+            subject="数学",
+            term="2026-秋",
+            created_by=self.admin,
+        )
+        Teaching.objects.create(classroom=classroom, teacher=self.teacher)
+        self.client.force_login(self.teacher)
+
+        response = self.client.get(
+            reverse("core:class_edit", kwargs={"serial": classroom.serial})
+        )
+
+        self.assertContains(response, "返回上级")
+        self.assertContains(
+            response,
+            f'href="{reverse("core:classes")}"',
+        )
+        self.assertContains(response, "班级基本信息")
+        self.assertContains(response, "班级成员")
+        self.assertContains(response, "作业列表")
+
+    def test_assignment_form_back_returns_to_assignment_list(self):
+        classroom = Classroom.objects.create(
+            serial=uuid.uuid4(),
+            name="作业返回班",
+            subject="数学",
+            term="2026-秋",
+            created_by=self.admin,
+        )
+        self.client.force_login(self.admin)
+
+        response = self.client.get(
+            reverse(
+                "core:class_assignment_create",
+                kwargs={"serial": classroom.serial},
+            )
+        )
+
+        self.assertContains(
+            response,
+            f'href="{reverse("core:class_assignments", kwargs={"serial": classroom.serial})}"',
+        )
+
+    def test_assignment_page_lists_and_creates_assignments(self):
+        self.client.force_login(self.admin)
+        classroom = Classroom.objects.create(
+            serial=uuid.uuid4(),
+            name="作业入口班",
+            subject="数学",
+            term="2026-秋",
+            created_by=self.admin,
+        )
+        Assignment.objects.create(
+            classroom=classroom,
+            title="已有作业",
+            content="旧题目",
+            created_by=self.admin,
+        )
+        url = reverse("core:class_assignments", kwargs={"serial": classroom.serial})
+        create_url = reverse(
+            "core:class_assignment_create",
+            kwargs={"serial": classroom.serial},
+        )
+
+        response = self.client.get(url)
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "已有作业")
+        self.assertContains(response, "简答题")
+        self.assertContains(response, "布置作业")
+
+        response = self.client.get(create_url)
+        self.assertEqual(response.status_code, 200)
+
+        response = self.client.post(
+            create_url,
+            {
+                "title": "新作业",
+                "content": "请写出 1 + 1 的结果。",
+                "question_type": Assignment.QuestionType.SHORT_ANSWER,
+            },
+        )
+        self.assertEqual(response.status_code, 302)
+        assignment = Assignment.objects.get(title="新作业")
+        self.assertEqual(assignment.classroom, classroom)
+        self.assertEqual(assignment.created_by, self.admin)
+        self.assertEqual(assignment.question_type, Assignment.QuestionType.SHORT_ANSWER)
+
+    def test_assignment_detail_filters_and_search(self):
+        from django.utils import timezone
+
+        self.client.force_login(self.admin)
+        classroom = Classroom.objects.create(
+            serial=uuid.uuid4(),
+            name="作业查看班",
+            subject="数学",
+            term="2026-秋",
+            created_by=self.admin,
+        )
+        assignment = Assignment.objects.create(
+            classroom=classroom,
+            title="查看测试作业",
+            content="题目",
+            created_by=self.admin,
+        )
+        student2 = User.objects.create_user(
+            user_id="student-name",
+            email="student-name@example.com",
+            password="pass12345",
+            role=UserRole.STUDENT,
+            last_name="欧阳",
+            first_name="明",
+        )
+        graded = Submission.objects.create(
+            assignment=assignment,
+            student=self.student,
+            answer="已批改答案",
+            score="90.00",
+            feedback="不错",
+            graded_by=self.admin,
+            graded_at=timezone.now(),
+        )
+        Submission.objects.create(
+            assignment=assignment,
+            student=student2,
+            answer="未批改答案",
+        )
+        url = reverse(
+            "core:class_assignment_detail",
+            kwargs={
+                "serial": classroom.serial,
+                "assignment_serial": assignment.serial,
+            },
+        )
+
+        submission_url = reverse(
+            "core:class_submission_detail",
+            kwargs={
+                "serial": classroom.serial,
+                "assignment_serial": assignment.serial,
+                "submission_serial": graded.serial,
+            },
+        )
+
+        response = self.client.get(url)
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "student-mgmt")
+        self.assertContains(response, "欧阳明")
+        self.assertNotContains(response, "已批改答案")
+        self.assertNotContains(response, "未批改答案")
+        self.assertContains(response, f'href="{submission_url}"')
+        self.assertContains(response, "全部 2")
+        self.assertContains(response, "已批改 1")
+        self.assertContains(response, "未批改 1")
+
+        response = self.client.get(url, {"status": "graded"})
+        self.assertContains(response, "student-mgmt")
+        self.assertNotContains(response, "欧阳明")
+
+        response = self.client.get(url, {"status": "pending"})
+        self.assertContains(response, "欧阳明")
+        self.assertNotContains(response, "student-mgmt")
+
+        response = self.client.get(url, {"q": "欧阳明"})
+        self.assertContains(response, "欧阳明")
+        self.assertNotContains(response, "student-mgmt")
+
+        response = self.client.get(url, {"q": "student-mgmt"})
+        self.assertContains(response, "student-mgmt")
+        self.assertNotContains(response, "欧阳明")
+
+        response = self.client.get(submission_url)
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "已批改答案")
+        self.assertContains(response, "不错")
+        self.assertContains(response, "返回上级")
+        self.assertContains(response, f'href="{url}"')
+
+        response = self.client.post(
+            submission_url,
+            {
+                "score": "88.5",
+                "feedback": "继续保持",
+            },
+        )
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response.url, url)
+        graded.refresh_from_db()
+        self.assertEqual(str(graded.score), "88.50")
+        self.assertEqual(graded.feedback, "继续保持")
+        self.assertEqual(graded.graded_by, self.admin)
+        self.assertIsNotNone(graded.graded_at)
+
+    def test_assignment_allow_edit_after_submit_config(self):
+        self.client.force_login(self.admin)
+        classroom = Classroom.objects.create(
+            serial=uuid.uuid4(),
+            name="修改配置班",
+            subject="数学",
+            term="2026-秋",
+            created_by=self.admin,
+        )
+        assignment = Assignment.objects.create(
+            classroom=classroom,
+            title="修改配置作业",
+            created_by=self.admin,
+        )
+        self.assertTrue(assignment.allow_edit_after_submit)
+        url = reverse(
+            "core:class_assignment_edit",
+            kwargs={
+                "serial": classroom.serial,
+                "assignment_serial": assignment.serial,
+            },
+        )
+
+        response = self.client.post(
+            url,
+            {
+                "title": "修改配置作业",
+                "content": "题目",
+                "question_type": Assignment.QuestionType.SHORT_ANSWER,
+            },
+        )
+
+        self.assertEqual(response.status_code, 302)
+        assignment.refresh_from_db()
+        self.assertFalse(assignment.allow_edit_after_submit)
+
+    def test_student_cannot_edit_answer_when_disallowed(self):
+        self.client.force_login(self.student)
+        classroom = Classroom.objects.create(
+            serial=uuid.uuid4(),
+            name="禁止修改班",
+            subject="数学",
+            term="2026-秋",
+            created_by=self.admin,
+        )
+        Enrollment.objects.create(classroom=classroom, student=self.student)
+        assignment = Assignment.objects.create(
+            classroom=classroom,
+            title="禁止修改作业",
+            created_by=self.admin,
+            allow_edit_after_submit=False,
+        )
+        url = reverse(
+            "core:student_assignment_detail",
+            kwargs={"assignment_serial": assignment.serial},
+        )
+
+        response = self.client.post(url, {"answer": "第一次答案"})
+        self.assertEqual(response.status_code, 302)
+        submission = Submission.objects.get(
+            assignment=assignment,
+            student=self.student,
+        )
+        self.assertEqual(submission.answer, "第一次答案")
+
+        response = self.client.post(url, {"answer": "试图修改"})
+        self.assertEqual(response.status_code, 302)
+        submission.refresh_from_db()
+        self.assertEqual(submission.answer, "第一次答案")
+
+        page = self.client.get(url)
+        self.assertContains(page, "不允许提交后修改")
+
+    def test_teacher_can_return_submission_and_student_can_resubmit(self):
+        classroom = Classroom.objects.create(
+            serial=uuid.uuid4(),
+            name="打回测试班",
+            subject="数学",
+            term="2026-秋",
+            created_by=self.admin,
+        )
+        Teaching.objects.create(classroom=classroom, teacher=self.teacher)
+        Enrollment.objects.create(classroom=classroom, student=self.student)
+        assignment = Assignment.objects.create(
+            classroom=classroom,
+            title="打回测试作业",
+            created_by=self.admin,
+            allow_edit_after_submit=False,
+        )
+        submission = Submission.objects.create(
+            assignment=assignment,
+            student=self.student,
+            answer="旧答案",
+            score="80.00",
+            feedback="旧评语",
+            graded_by=self.teacher,
+            graded_at=timezone.now(),
+        )
+        submission_url = reverse(
+            "core:class_submission_detail",
+            kwargs={
+                "serial": classroom.serial,
+                "assignment_serial": assignment.serial,
+                "submission_serial": submission.serial,
+            },
+        )
+        list_url = reverse(
+            "core:class_assignment_detail",
+            kwargs={
+                "serial": classroom.serial,
+                "assignment_serial": assignment.serial,
+            },
+        )
+        self.client.force_login(self.teacher)
+
+        response = self.client.post(
+            submission_url,
+            {
+                "action": "return_submission",
+                "reason": "请补充解题过程",
+            },
+        )
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response.url, list_url)
+        submission.refresh_from_db()
+        self.assertIsNotNone(submission.returned_at)
+        self.assertEqual(submission.returned_by, self.teacher)
+        self.assertEqual(submission.return_reason, "请补充解题过程")
+        self.assertIsNone(submission.score)
+        self.assertEqual(submission.feedback, "")
+        self.assertIsNone(submission.graded_at)
+
+        response = self.client.get(list_url)
+        self.assertContains(response, "已打回")
+
+        self.client.force_login(self.student)
+        student_url = reverse(
+            "core:student_assignment_detail",
+            kwargs={"assignment_serial": assignment.serial},
+        )
+        page = self.client.get(student_url)
+        self.assertContains(page, "请补充解题过程")
+        self.assertContains(page, "重新提交答案")
+
+        response = self.client.post(student_url, {"answer": "新答案"})
+        self.assertEqual(response.status_code, 302)
+        submission.refresh_from_db()
+        self.assertEqual(submission.answer, "新答案")
+        self.assertIsNone(submission.returned_at)
+        self.assertIsNone(submission.returned_by)
+        self.assertEqual(submission.return_reason, "")
+
+    def test_assignment_can_be_edited(self):
+        self.client.force_login(self.admin)
+        classroom = Classroom.objects.create(
+            serial=uuid.uuid4(),
+            name="作业编辑班",
+            subject="数学",
+            term="2026-秋",
+            created_by=self.admin,
+        )
+        assignment = Assignment.objects.create(
+            classroom=classroom,
+            title="旧标题",
+            content="旧内容",
+            created_by=self.admin,
+        )
+        url = reverse(
+            "core:class_assignment_edit",
+            kwargs={
+                "serial": classroom.serial,
+                "assignment_serial": assignment.serial,
+            },
+        )
+
+        response = self.client.get(url)
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "编辑作业")
+        self.assertContains(response, "旧标题")
+
+        response = self.client.post(
+            url,
+            {
+                "title": "新标题",
+                "content": "新内容",
+                "question_type": Assignment.QuestionType.SHORT_ANSWER,
+            },
+        )
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(
+            response.url,
+            reverse(
+                "core:class_assignment_detail",
+                kwargs={
+                    "serial": classroom.serial,
+                    "assignment_serial": assignment.serial,
+                },
+            ),
+        )
+        assignment.refresh_from_db()
+        self.assertEqual(assignment.title, "新标题")
+        self.assertEqual(assignment.content, "新内容")
+        self.assertEqual(assignment.classroom, classroom)
+        self.assertEqual(assignment.created_by, self.admin)
+
+    def test_teacher_can_edit_taught_class_assignment_only(self):
+        classroom = Classroom.objects.create(
+            serial=uuid.uuid4(),
+            name="教师编辑班",
+            subject="数学",
+            term="2026-秋",
+            created_by=self.admin,
+        )
+        Teaching.objects.create(classroom=classroom, teacher=self.teacher)
+        assignment = Assignment.objects.create(
+            classroom=classroom,
+            title="教师编辑作业",
+            created_by=self.admin,
+        )
+        other_assignment = Assignment.objects.create(
+            classroom=classroom,
+            title="其他班作业",
+            created_by=self.admin,
+        )
+        self.client.force_login(self.teacher)
+
+        response = self.client.get(
+            reverse(
+                "core:class_assignment_edit",
+                kwargs={
+                    "serial": classroom.serial,
+                    "assignment_serial": assignment.serial,
+                },
+            )
+        )
+        self.assertEqual(response.status_code, 200)
+
+        response = self.client.get(
+            reverse(
+                "core:class_assignment_edit",
+                kwargs={
+                    "serial": classroom.serial,
+                    "assignment_serial": uuid.uuid4(),
+                },
+            )
+        )
+        self.assertEqual(response.status_code, 404)
+        self.assertIsNotNone(other_assignment.serial)
+
+    def test_teacher_can_view_assignment_submissions(self):
+        classroom = Classroom.objects.create(
+            serial=uuid.uuid4(),
+            name="教师查看班",
+            subject="数学",
+            term="2026-秋",
+            created_by=self.admin,
+        )
+        Teaching.objects.create(classroom=classroom, teacher=self.teacher)
+        assignment = Assignment.objects.create(
+            classroom=classroom,
+            title="教师查看作业",
+            created_by=self.admin,
+        )
+        self.client.force_login(self.teacher)
+
+        response = self.client.get(
+            reverse(
+                "core:class_assignment_detail",
+                kwargs={
+                    "serial": classroom.serial,
+                    "assignment_serial": assignment.serial,
+                },
+            )
+        )
+
+        self.assertEqual(response.status_code, 200)
+
+    def test_student_pages_show_only_enrolled_classes_and_assignments(self):
+        self.client.force_login(self.student)
+        mine = Classroom.objects.create(
+            serial=uuid.uuid4(),
+            name="学生已选班",
+            subject="数学",
+            term="2026-秋",
+            created_by=self.admin,
+        )
+        other = Classroom.objects.create(
+            serial=uuid.uuid4(),
+            name="学生未选班",
+            subject="物理",
+            term="2026-秋",
+            created_by=self.admin,
+        )
+        Enrollment.objects.create(classroom=mine, student=self.student)
+        assignment = Assignment.objects.create(
+            classroom=mine,
+            title="学生作业",
+            content="题目",
+            created_by=self.admin,
+        )
+        Assignment.objects.create(
+            classroom=other,
+            title="其他班作业",
+            created_by=self.admin,
+        )
+
+        response = self.client.get(reverse("core:student_classes"))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "学生已选班")
+        self.assertNotContains(response, "学生未选班")
+        self.assertContains(response, "进入班级")
+
+        response = self.client.get(
+            reverse(
+                "core:student_class_detail",
+                kwargs={"serial": mine.serial},
+            )
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "班级基本信息")
+        self.assertContains(response, "返回上级")
+        self.assertContains(response, f'href="{reverse("core:student_classes")}"')
+        self.assertNotContains(response, "其他班作业")
+
+        response = self.client.get(
+            reverse(
+                "core:student_class_detail",
+                kwargs={"serial": other.serial},
+            )
+        )
+        self.assertEqual(response.status_code, 404)
+
+        response = self.client.get(
+            reverse("core:student_assignments"),
+            {"class": str(mine.serial)},
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "学生作业")
+        self.assertNotContains(response, "其他班作业")
+        self.assertContains(response, "未提交")
+        self.assertContains(response, "返回上级")
+        self.assertContains(
+            response,
+            f'href="{reverse("core:student_class_detail", kwargs={"serial": mine.serial})}"',
+        )
+
+        response = self.client.get(reverse("core:student_assignments"))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "学生作业")
+        self.assertContains(response, "返回工作台")
+
+        response = self.client.get(
+            reverse(
+                "core:student_assignment_detail",
+                kwargs={"assignment_serial": assignment.serial},
+            )
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "完成作业")
+        self.assertContains(response, "返回上级")
+        self.assertContains(
+            response,
+            f'href="{reverse("core:student_assignments")}?class={mine.serial}"',
+        )
+
+    def test_student_can_submit_and_update_answer_until_graded(self):
+        from django.utils import timezone
+
+        self.client.force_login(self.student)
+        classroom = Classroom.objects.create(
+            serial=uuid.uuid4(),
+            name="学生答题班",
+            subject="数学",
+            term="2026-秋",
+            created_by=self.admin,
+        )
+        Enrollment.objects.create(classroom=classroom, student=self.student)
+        assignment = Assignment.objects.create(
+            classroom=classroom,
+            title="答题作业",
+            created_by=self.admin,
+        )
+        url = reverse(
+            "core:student_assignment_detail",
+            kwargs={"assignment_serial": assignment.serial},
+        )
+
+        response = self.client.post(url, {"answer": "第一次答案"})
+        self.assertEqual(response.status_code, 302)
+        submission = Submission.objects.get(
+            assignment=assignment,
+            student=self.student,
+        )
+        self.assertEqual(submission.answer, "第一次答案")
+        self.assertIsNone(submission.graded_at)
+
+        response = self.client.post(url, {"answer": "更新后的答案"})
+        self.assertEqual(response.status_code, 302)
+        submission.refresh_from_db()
+        self.assertEqual(submission.answer, "更新后的答案")
+
+        submission.score = "95.00"
+        submission.feedback = "很好"
+        submission.graded_by = self.admin
+        submission.graded_at = timezone.now()
+        submission.save()
+
+        response = self.client.post(url, {"answer": "试图修改"})
+        self.assertEqual(response.status_code, 302)
+        submission.refresh_from_db()
+        self.assertEqual(submission.answer, "更新后的答案")
+        self.assertEqual(str(submission.score), "95.00")
+
+        page = self.client.get(url)
+        self.assertContains(page, "95.00")
+        self.assertContains(page, "很好")
+        self.assertContains(page, "答案不可再修改")
+
+    def test_non_student_cannot_open_student_pages(self):
+        classroom = Classroom.objects.create(
+            serial=uuid.uuid4(),
+            name="学生权限班",
+            subject="数学",
+            term="2026-秋",
+            created_by=self.admin,
+        )
+        assignment = Assignment.objects.create(
+            classroom=classroom,
+            title="权限作业",
+            created_by=self.admin,
+        )
+
+        for user in (self.admin, self.teacher):
+            self.client.force_login(user)
+            for url in (
+                reverse("core:student_classes"),
+                reverse(
+                    "core:student_class_detail",
+                    kwargs={"serial": classroom.serial},
+                ),
+                reverse("core:student_assignments"),
+                reverse(
+                    "core:student_assignment_detail",
+                    kwargs={"assignment_serial": assignment.serial},
+                ),
+            ):
+                response = self.client.get(url)
+                self.assertEqual(response.status_code, 302)
+                self.assertEqual(response.url, reverse("core:dashboard"))
+
+    def test_teacher_can_create_assignment_for_taught_class(self):
+        classroom = Classroom.objects.create(
+            serial=uuid.uuid4(),
+            name="教师作业班",
+            subject="数学",
+            term="2026-秋",
+            created_by=self.admin,
+        )
+        Teaching.objects.create(classroom=classroom, teacher=self.teacher)
+        self.client.force_login(self.teacher)
+        url = reverse(
+            "core:class_assignment_create",
+            kwargs={"serial": classroom.serial},
+        )
+
+        response = self.client.post(
+            url,
+            {
+                "title": "教师作业",
+                "content": "题目",
+                "question_type": Assignment.QuestionType.SHORT_ANSWER,
+            },
+        )
+
+        self.assertEqual(response.status_code, 302)
+        assignment = Assignment.objects.get(title="教师作业")
+        self.assertEqual(assignment.classroom, classroom)
+        self.assertEqual(assignment.created_by, self.teacher)

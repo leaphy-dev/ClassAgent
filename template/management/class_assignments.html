@@ -1,0 +1,50 @@
+{% extends "management/base.html" %}
+
+{% block title %}{{ page_title }}{% endblock %}
+
+{% block management_content %}
+<section class="hero">
+    <p class="meta">CLASS · {{ classroom.serial }}</p>
+    <h1>作业列表</h1>
+    <p class="lede">{{ classroom.name|default:"未命名班级" }} · {{ classroom.subject|default:"未设置科目" }} · 查看和布置简答题作业。</p>
+
+    <div class="toolbar__actions">
+        <a class="btn" href="{% url 'core:class_assignment_create' classroom.serial %}">布置作业</a>
+    </div>
+</section>
+
+<section class="panel" aria-labelledby="assignment-list-title">
+    <div class="panel__head">
+        <h2 id="assignment-list-title">已布置作业</h2>
+        <span class="panel__count">{{ assignments|length }} 份</span>
+    </div>
+
+    <div class="panel__body">
+        <ul class="member-list">
+            {% for assignment in assignments %}
+                <li class="member-row">
+                    <div class="member-row__identity">
+                        <strong>{{ assignment.title }}</strong>
+                        {% if assignment.content %}
+                            <span>{{ assignment.content|truncatechars:120 }}</span>
+                        {% endif %}
+                        <span class="member-row__meta">
+                            {{ assignment.get_question_type_display }} ·
+                            {{ assignment.created_by.display_name|default:assignment.created_by.user_id }} ·
+                            {{ assignment.created_at|date:"Y-m-d H:i" }} ·
+                            已提交 {{ assignment.submission_count }} 份
+                        </span>
+                    </div>
+
+                    <div class="row-actions">
+                        <a class="btn btn--ghost btn--small" href="{% url 'core:class_assignment_edit' classroom.serial assignment.serial %}">编辑</a>
+                        <a class="btn btn--ghost btn--small" href="{% url 'core:class_assignment_detail' classroom.serial assignment.serial %}">查看</a>
+                    </div>
+                </li>
+            {% empty %}
+                <li class="member-empty">还没有布置作业。</li>
+            {% endfor %}
+        </ul>
+    </div>
+</section>
+{% endblock %}

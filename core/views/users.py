@@ -173,6 +173,13 @@ class UserDeleteView(AdminRequiredMixin, View):
                 "请先转移或删除这些班级后再删除用户。"
             )
 
+        created_assignment_count = target.created_assignments.count()
+        if created_assignment_count:
+            return (
+                f"该用户创建了 {created_assignment_count} 份作业，"
+                "请先转移或删除这些作业后再删除用户。"
+            )
+
         if target.is_admin:
             has_other_admin = (
                 User.objects

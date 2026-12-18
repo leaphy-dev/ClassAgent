@@ -1,0 +1,68 @@
+{% extends "management/base.html" %}
+
+{% block title %}{{ page_title }}{% endblock %}
+
+{% block management_content %}
+<section class="hero">
+    <p class="meta">STUDENT · ASSIGNMENTS</p>
+    <h1>作业列表</h1>
+    <p class="lede">
+        {% if selected_class %}
+            当前班级：{{ selected_class.name|default:"未命名班级" }} · 查看并完成简答题作业。
+        {% else %}
+            查看你所有班级的作业并完成答题。
+        {% endif %}
+    </p>
+
+    {% if selected_class %}
+        <div class="toolbar__actions">
+            <a class="btn btn--ghost btn--small" href="{% url 'core:student_assignments' %}">查看全部班级作业</a>
+        </div>
+    {% endif %}
+</section>
+
+<section class="panel" aria-labelledby="student-assignments-title">
+    <div class="panel__head">
+        <h2 id="student-assignments-title">我的作业</h2>
+        <span class="panel__count">{{ assignments|length }} 份</span>
+    </div>
+
+    <div class="panel__body">
+        <ul class="member-list">
+            {% for assignment in assignments %}
+                <li class="member-row">
+                    <div class="member-row__identity">
+                        <strong>{{ assignment.title }}</strong>
+                        {% if assignment.content %}
+                            <span>{{ assignment.content|truncatechars:120 }}</span>
+                        {% endif %}
+                        <span class="member-row__meta">
+                            {{ assignment.classroom.name|default:"未命名班级" }} ·
+                            {{ assignment.get_question_type_display }} ·
+                            {{ assignment.created_by.display_name|default:assignment.created_by.user_id }} ·
+                            {{ assignment.created_at|date:"Y-m-d H:i" }}
+                        </span>
+                    </div>
+
+                    <div class="row-actions">
+                        {% with submission=assignment.my_submissions.0 %}
+                            {% if submission.returned_at %}
+                                <span class="badge badge--danger">已打回</span>
+                            {% elif submission.graded_at %}
+                                <span class="badge badge--active">已批改 · {{ submission.score }} 分</span>
+                            {% elif submission %}
+                                <span class="badge badge--role">已提交</span>
+                            {% else %}
+                                <span class="badge badge--inactive">未提交</span>
+                            {% endif %}
+                        {% endwith %}
+                        <a class="btn btn--ghost btn--small" href="{% url 'core:student_assignment_detail' assignment.serial %}">查看作业</a>
+                    </div>
+                </li>
+            {% empty %}
+                <li class="member-empty">还没有布置作业。</li>
+            {% endfor %}
+        </ul>
+    </div>
+</section>
+{% endblock %}

@@ -3,7 +3,7 @@ from django.contrib.auth import get_user_model, password_validation
 from django.core.exceptions import ValidationError
 from django.db.models import Q
 
-from classroom.models import Classroom
+from classroom.models import Assignment, Classroom
 from user.models.enum import UserRole
 
 User = get_user_model()
@@ -48,6 +48,36 @@ class ClassroomForm(StyledFormMixin, forms.ModelForm):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields["name"].help_text = ""
+        self._style_widgets()
+
+
+class AssignmentForm(StyledFormMixin, forms.ModelForm):
+    class Meta:
+        model = Assignment
+        fields = (
+            "title",
+            "content",
+            "question_type",
+            "allow_edit_after_submit",
+        )
+        labels = {
+            "title": "作业标题",
+            "content": "题目内容",
+            "question_type": "题型",
+            "allow_edit_after_submit": "允许提交后修改",
+        }
+        help_texts = {
+            "allow_edit_after_submit": "勾选后学生可以在提交后、批改前修改答案。",
+        }
+        widgets = {
+            "title": forms.TextInput(attrs={"placeholder": "例如：第一章课后练习"}),
+            "content": forms.Textarea(attrs={"rows": 5}),
+        }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["question_type"].choices = Assignment.QuestionType.choices
+        self.fields["question_type"].initial = Assignment.QuestionType.SHORT_ANSWER
         self._style_widgets()
 
 
@@ -216,6 +246,199 @@ class ProfileForm(StyledFormMixin, forms.ModelForm):
         if commit:
             user.save()
         return user
+
+
+class RuntimeSettingForm(StyledFormMixin, forms.Form):
+    enabled = forms.BooleanField(
+        label="启用智能体",
+        required=False,
+    )
+    chatflow_api_base = forms.CharField(
+        label="Chatflow API 地址",
+        required=False,
+        help_text="例如：https://api.dify.ai/v1",
+        widget=forms.TextInput(attrs={"placeholder": "https://api.dify.ai/v1"}),
+    )
+    chatflow_api_key = forms.CharField(
+        label="Chatflow API Key",
+        required=False,
+        strip=False,
+        help_text="留空表示不修改。",
+        widget=forms.PasswordInput(
+            attrs={"autocomplete": "off", "placeholder": "留空表示不修改"}
+        ),
+    )
+    workflow_assignment_generate_api_base = forms.CharField(
+        label="AI 出题工作流 API 地址",
+        required=False,
+        help_text="留空时使用上方 Chatflow API 地址。",
+        widget=forms.TextInput(
+            attrs={"placeholder": "留空时使用 Chatflow API 地址"}
+        ),
+    )
+    workflow_assignment_generate_api_key = forms.CharField(
+        label="AI 出题工作流 API Key",
+        required=False,
+        strip=False,
+        help_text="留空表示不修改。",
+        widget=forms.PasswordInput(
+            attrs={"autocomplete": "off", "placeholder": "留空表示不修改"}
+        ),
+    )
+    workflow_assignment_grade_api_base = forms.CharField(
+        label="自动批改工作流 API 地址",
+        required=False,
+        help_text="留空时使用上方 Chatflow API 地址。",
+        widget=forms.TextInput(
+            attrs={"placeholder": "留空时使用 Chatflow API 地址"}
+        ),
+    )
+    workflow_assignment_grade_api_key = forms.CharField(
+        label="自动批改工作流 API Key",
+        required=False,
+        strip=False,
+        help_text="为 Dify 自动作业批改预留，留空表示不修改。",
+        widget=forms.PasswordInput(
+            attrs={"autocomplete": "off", "placeholder": "留空表示不修改"}
+        ),
+    )
+    welcome_text = forms.CharField(
+        label="助手欢迎语",
+        required=False,
+        help_text="显示在智能体欢迎区域。",
+        widget=forms.Textarea(attrs={"rows": 3}),
+    )
+    email_enabled = forms.BooleanField(
+        label="启用邮件发送",
+        required=False,
+        help_text="关闭后不通过邮箱服务器发送邮件。",
+    )
+    email_host = forms.CharField(
+        label="SMTP 服务器",
+        required=False,
+        help_text="例如：smtp.example.com",
+        widget=forms.TextInput(attrs={"placeholder": "smtp.example.com"}),
+    )
+    email_port = forms.CharField(
+        label="SMTP 端口",
+        required=False,
+        help_text="常用端口：587（STARTTLS）或 465（SSL）。",
+        widget=forms.TextInput(attrs={"placeholder": "587", "inputmode": "numeric"}),
+    )
+    email_username = forms.CharField(
+        label="邮箱账号",
+        required=False,
+        help_text="SMTP 登录账号。",
+        widget=forms.TextInput(attrs={"autocomplete": "off"}),
+    )
+    email_password = forms.CharField(
+        label="邮箱密码 / 授权码",
+        required=False,
+        strip=False,
+        help_text="留空表示不修改。",
+        widget=forms.PasswordInput(
+            attrs={"autocomplete": "off", "placeholder": "留空表示不修改"}
+        ),
+    )
+    email_use_tls = forms.BooleanField(
+        label="启用 TLS",
+        required=False,
+        help_text="使用 STARTTLS 加密连接。",
+    )
+    email_from_email = forms.CharField(
+        label="发件人地址",
+        required=False,
+        help_text="例如：ClassAgent <noreply@example.com>",
+        widget=forms.TextInput(attrs={"placeholder": "noreply@example.com"}),
+    )
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self._style_widgets()
+
+    def clean_email_port(self):
+        port = (self.cleaned_data.get("email_port") or "").strip()
+        if not port:
+            return "587"
+        if not port.isdigit() or not (1 <= int(port) <= 65535):
+            raise ValidationError("端口必须是 1 到 65535 之间的数字。")
+        return port
+
+
+class SubmissionAnswerForm(StyledFormMixin, forms.Form):
+    answer = forms.CharField(
+        label="我的答案",
+        widget=forms.Textarea(
+            attrs={"rows": 6, "placeholder": "请在这里填写你的答案。"}
+        ),
+    )
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self._style_widgets()
+
+
+class GradeSubmissionForm(StyledFormMixin, forms.Form):
+    score = forms.DecimalField(
+        label="得分",
+        max_digits=5,
+        decimal_places=2,
+        min_value=0,
+        widget=forms.NumberInput(attrs={"step": "0.01", "placeholder": "得分"}),
+    )
+    feedback = forms.CharField(
+        label="评语",
+        required=False,
+        widget=forms.Textarea(
+            attrs={"rows": 2, "placeholder": "可选，填写批改评语"}
+        ),
+    )
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self._style_widgets()
+
+
+class ReturnSubmissionForm(StyledFormMixin, forms.Form):
+    reason = forms.CharField(
+        label="打回原因",
+        widget=forms.Textarea(
+            attrs={"rows": 3, "placeholder": "请填写需要学生修改的原因。"}
+        ),
+    )
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self._style_widgets()
+
+
+class SettingsImportForm(StyledFormMixin, forms.Form):
+    file = forms.FileField(
+        label="配置文件",
+        help_text="选择导出的 JSON 配置文件。",
+        widget=forms.FileInput(
+            attrs={"accept": ".json,application/json"}
+        ),
+    )
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self._style_widgets()
+
+
+class TestEmailForm(StyledFormMixin, forms.Form):
+    to_email = forms.EmailField(
+        label="收件人邮箱",
+        help_text="使用已保存的邮箱服务器配置发送一封测试邮件。",
+        error_messages={"invalid": "请输入有效的邮箱地址。"},
+        widget=forms.EmailInput(
+            attrs={"placeholder": "you@example.com", "autocomplete": "off"}
+        ),
+    )
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self._style_widgets()
 
 
 class MemberAddForm(StyledFormMixin, forms.Form):

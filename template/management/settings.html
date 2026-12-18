@@ -1,0 +1,134 @@
+{% extends "management/base.html" %}
+
+{% block title %}{{ page_title }}{% endblock %}
+
+{% block management_content %}
+<section class="hero">
+    <p class="meta">ADMIN · SETTINGS</p>
+    <h1>系统设置</h1>
+    <p class="lede">维护智能体与邮箱服务器的全局运行配置。数据库未配置时，会回退到环境变量默认值。</p>
+</section>
+
+<section class="panel form-panel">
+    <div class="panel__head">
+        <h2>运行配置</h2>
+    </div>
+
+    <form class="panel__body" method="post">
+        {% csrf_token %}
+
+        {% if form.non_field_errors %}
+            <div class="form-errors" role="alert">
+                {% for error in form.non_field_errors %}
+                    <p>{{ error }}</p>
+                {% endfor %}
+            </div>
+        {% endif %}
+
+        <section class="form-section" aria-labelledby="settings-dify-title">
+            <div class="form-section__head">
+                <h3 id="settings-dify-title">Dify Chatflow</h3>
+            </div>
+            <div class="form-stack">
+                {% include "management/_field.html" with field=form.enabled %}
+                {% include "management/_field.html" with field=form.chatflow_api_base %}
+                {% include "management/_field.html" with field=form.chatflow_api_key %}
+            </div>
+        </section>
+
+        <section class="form-section" aria-labelledby="settings-workflow-title">
+            <div class="form-section__head">
+                <h3 id="settings-workflow-title">Dify 工作流</h3>
+            </div>
+            <div class="form-stack">
+                {% include "management/_field.html" with field=form.workflow_assignment_generate_api_base %}
+                {% include "management/_field.html" with field=form.workflow_assignment_generate_api_key %}
+                {% include "management/_field.html" with field=form.workflow_assignment_grade_api_base %}
+                {% include "management/_field.html" with field=form.workflow_assignment_grade_api_key %}
+            </div>
+        </section>
+
+        <section class="form-section" aria-labelledby="settings-assistant-title">
+            <div class="form-section__head">
+                <h3 id="settings-assistant-title">助手</h3>
+            </div>
+            <div class="form-stack">
+                {% include "management/_field.html" with field=form.welcome_text %}
+            </div>
+        </section>
+
+        <section class="form-section" aria-labelledby="settings-email-title">
+            <div class="form-section__head">
+                <h3 id="settings-email-title">邮箱服务器</h3>
+            </div>
+            <div class="form-stack">
+                {% include "management/_field.html" with field=form.email_enabled %}
+                {% include "management/_field.html" with field=form.email_host %}
+                {% include "management/_field.html" with field=form.email_port %}
+                {% include "management/_field.html" with field=form.email_username %}
+                {% include "management/_field.html" with field=form.email_password %}
+                {% include "management/_field.html" with field=form.email_use_tls %}
+                {% include "management/_field.html" with field=form.email_from_email %}
+            </div>
+        </section>
+
+        <div class="form-actions">
+            <button class="btn" type="submit">保存</button>
+            <a class="btn btn--ghost" href="{% url 'core:dashboard' %}">返回工作台</a>
+        </div>
+    </form>
+</section>
+
+<section class="panel form-panel" aria-labelledby="settings-email-test-title">
+    <div class="panel__head">
+        <h2 id="settings-email-test-title">测试邮件</h2>
+    </div>
+
+    <form class="panel__body" method="post">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="send_test_email">
+
+        <div class="form-stack">
+            {% include "management/_field.html" with field=test_form.to_email %}
+        </div>
+
+        <div class="form-actions">
+            <button class="btn" type="submit">发送测试邮件</button>
+        </div>
+    </form>
+</section>
+
+<section class="panel form-panel panel--gap" aria-labelledby="settings-transfer-title">
+    <div class="panel__head">
+        <h2 id="settings-transfer-title">配置导入导出</h2>
+    </div>
+
+    <div class="panel__body">
+        <section class="form-section" aria-labelledby="settings-export-title">
+            <div class="form-section__head">
+                <h3 id="settings-export-title">导出配置</h3>
+                <p>导出的 JSON 文件包含当前所有设置，可能包含密钥，请妥善保管。</p>
+            </div>
+            <div class="form-actions">
+                <a class="btn" href="{% url 'core:settings_export' %}">导出配置</a>
+            </div>
+        </section>
+
+        <section class="form-section" aria-labelledby="settings-import-title">
+            <div class="form-section__head">
+                <h3 id="settings-import-title">导入配置</h3>
+                <p>导入后将覆盖同名设置项，未知配置项会被忽略。</p>
+            </div>
+            <form method="post" action="{% url 'core:settings_import' %}" enctype="multipart/form-data">
+                {% csrf_token %}
+                <div class="form-stack">
+                    {% include "management/_field.html" with field=import_form.file %}
+                </div>
+                <div class="form-actions">
+                    <button class="btn" type="submit">导入配置</button>
+                </div>
+            </form>
+        </section>
+    </div>
+</section>
+{% endblock %}

@@ -189,12 +189,17 @@ class StreamView(LoginRequiredMixin, View):
 
                 try:
                     client = DifyClient()
-                except DifyError:
+                except DifyError as exc:
                     assistant.status = Message.Status.ERROR
-                    assistant.error_code = "not_configured"
+                    assistant.error_code = exc.code
                     assistant.save(update_fields=["status", "error_code"])
+                    detail = (
+                        "智能体已关闭，请联系管理员"
+                        if exc.code == "disabled"
+                        else "智能体未配置，请联系管理员"
+                    )
                     return JsonResponse(
-                        {"detail": "智能体未配置，请联系管理员"},
+                        {"detail": detail},
                         status=503,
                         json_dumps_params={"ensure_ascii": False},
                     )

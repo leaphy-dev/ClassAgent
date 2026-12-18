@@ -1,0 +1,73 @@
+{% extends "management/base.html" %}
+
+{% block title %}{{ page_title }}{% endblock %}
+
+{% block management_content %}
+<section class="hero">
+    <p class="meta">CLASS · {{ classroom.serial }}</p>
+    <h1>{{ assignment.title }}</h1>
+    <p class="lede">{{ assignment.content|default:"暂无题目内容" }}</p>
+    <p class="meta">
+        {{ assignment.get_question_type_display }} ·
+        {{ assignment.created_by.display_name|default:assignment.created_by.user_id }} ·
+        {{ assignment.created_at|date:"Y-m-d H:i" }}
+    </p>
+
+    <div class="toolbar__actions">
+        <a class="btn btn--ghost btn--small" href="{% url 'core:class_assignment_edit' classroom.serial assignment.serial %}">编辑作业</a>
+    </div>
+</section>
+
+<section class="panel">
+    <div class="panel__head">
+        <h2>学生提交</h2>
+        <span class="panel__count">{{ total_count }} 份</span>
+    </div>
+
+    <div class="panel__body">
+        <div class="toolbar">
+            <form class="toolbar__search" method="get">
+                <label class="sr-only" for="submission-search">按学生姓名或账号查询</label>
+                <input class="input" id="submission-search" type="search" name="q" value="{{ q }}" placeholder="按学生姓名或账号查询">
+                {% if status %}
+                    <input type="hidden" name="status" value="{{ status }}">
+                {% endif %}
+                <button class="btn btn--ghost btn--small" type="submit">查询</button>
+                {% if q or status %}
+                    <a class="btn btn--ghost btn--small" href="{% url 'core:class_assignment_detail' classroom.serial assignment.serial %}">重置</a>
+                {% endif %}
+            </form>
+
+            <div class="toolbar__filters">
+                <a class="btn btn--ghost btn--small filter-tab{% if not status %} is-active{% endif %}" href="?{% if q %}q={{ q|urlencode }}{% endif %}"{% if not status %} aria-current="page"{% endif %}>全部 {{ total_count }}</a>
+                <a class="btn btn--ghost btn--small filter-tab{% if status == 'pending' %} is-active{% endif %}" href="?status=pending{% if q %}&q={{ q|urlencode }}{% endif %}"{% if status == 'pending' %} aria-current="page"{% endif %}>未批改 {{ pending_count }}</a>
+                <a class="btn btn--ghost btn--small filter-tab{% if status == 'graded' %} is-active{% endif %}" href="?status=graded{% if q %}&q={{ q|urlencode }}{% endif %}"{% if status == 'graded' %} aria-current="page"{% endif %}>已批改 {{ graded_count }}</a>
+            </div>
+        </div>
+
+        <ul class="member-list">
+            {% for submission in submissions %}
+                <li class="member-row">
+                    <div class="member-row__identity">
+                        <strong>{{ submission.student.display_name|default:submission.student.user_id }}</strong>
+                        <span class="member-row__meta">{{ submission.student.user_id }} · 提交于 {{ submission.created_at|date:"Y-m-d H:i" }}</span>
+                    </div>
+
+                    <div class="row-actions">
+                        {% if submission.returned_at %}
+                            <span class="badge badge--danger">已打回</span>
+                        {% elif submission.graded_at %}
+                            <span class="badge badge--active">已批改 · {{ submission.score }} 分</span>
+                        {% else %}
+                            <span class="badge badge--inactive">未批改</span>
+                        {% endif %}
+                        <a class="btn btn--ghost btn--small" href="{% url 'core:class_submission_detail' classroom.serial assignment.serial submission.serial %}">详情</a>
+                    </div>
+                </li>
+            {% empty %}
+                <li class="member-empty">没有符合条件的学生提交。</li>
+            {% endfor %}
+        </ul>
+    </div>
+</section>
+{% endblock %}

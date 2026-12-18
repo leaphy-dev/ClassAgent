@@ -4,13 +4,19 @@
 
 {% block management_content %}
 <section class="hero">
-    <p class="meta">ADMIN · CLASSES</p>
+    <p class="meta">CLASS MANAGEMENT</p>
     <h1>班级管理</h1>
-    <p class="lede">创建教学班，维护科目、学期、任课教师与学生名单。</p>
+    {% if user.is_admin %}
+        <p class="lede">创建教学班，维护科目、学期、任课教师与学生名单。</p>
+    {% else %}
+        <p class="lede">查看并管理你任教的教学班。</p>
+    {% endif %}
 </section>
 
 <div class="toolbar">
-    <a class="btn" href="{% url 'core:class_create' %}">新建班级</a>
+    {% if user.is_admin %}
+        <a class="btn" href="{% url 'core:class_create' %}">新建班级</a>
+    {% endif %}
 
     <form class="toolbar__search" method="get" role="search">
         <label class="sr-only" for="class-q">搜索班级</label>
@@ -24,7 +30,7 @@
 
 <section class="panel" aria-labelledby="classes-title">
     <div class="panel__head">
-        <h2 id="classes-title">全部教学班</h2>
+        <h2 id="classes-title">{% if user.is_admin %}全部教学班{% else %}我的教学班{% endif %}</h2>
         <span class="panel__count">{{ page_obj.paginator.count }} 个</span>
     </div>
 
@@ -57,10 +63,7 @@
                             {% endfor %}
                         </td>
                         <td>
-                            <div class="row-actions">
-                                <a class="btn btn--ghost btn--small" href="{% url 'core:class_edit' classroom.serial %}">编辑</a>
-                                <a class="btn btn--ghost btn--small" href="{% url 'core:class_members' classroom.serial %}">成员</a>
-                            </div>
+                            <a class="btn btn--ghost btn--small" href="{% url 'core:class_edit' classroom.serial %}">管理</a>
                         </td>
                     </tr>
                 {% empty %}

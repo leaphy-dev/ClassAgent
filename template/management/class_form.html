@@ -4,9 +4,9 @@
 
 {% block management_content %}
 <section class="hero">
-    <p class="meta">ADMIN · CLASSES</p>
+    <p class="meta">CLASS MANAGEMENT</p>
     <h1>{{ form_title }}</h1>
-    <p class="lede">填写班级基本信息。创建后可以继续添加任课教师和学生。</p>
+    <p class="lede">{{ form_lede }}</p>
 </section>
 
 <section class="panel form-panel">
@@ -25,7 +25,7 @@
             </div>
         {% endif %}
 
-        <div class="form-grid">
+        <div class="form-stack">
             {% for field in form %}
                 {% include "management/_field.html" with field=field %}
             {% endfor %}

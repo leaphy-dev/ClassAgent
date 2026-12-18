@@ -1,0 +1,111 @@
+{% extends "management/base.html" %}
+
+{% block title %}{{ page_title }}{% endblock %}
+
+{% block management_content %}
+<section class="hero">
+    <p class="meta">CLASS · {{ classroom.serial }}</p>
+    <h1>批改作业</h1>
+    <p class="lede">{{ assignment.title }} · {{ submission.student.display_name|default:submission.student.user_id }}</p>
+</section>
+
+<section class="panel form-panel" aria-labelledby="submission-title">
+    <div class="panel__head">
+        <h2 id="submission-title">学生提交</h2>
+        {% if submission.returned_at %}
+            <span class="badge badge--danger">已打回</span>
+        {% elif submission.graded_at %}
+            <span class="badge badge--active">已批改 · {{ submission.score }} 分</span>
+        {% else %}
+            <span class="badge badge--inactive">未批改</span>
+        {% endif %}
+    </div>
+
+    <div class="panel__body">
+        {% if submission.returned_at %}
+            <div class="form-errors" role="alert">
+                <p>已打回：{{ submission.return_reason }}</p>
+                <p>打回人：{{ submission.returned_by.display_name|default:submission.returned_by.user_id|default:"已删除用户" }} · {{ submission.returned_at|date:"Y-m-d H:i" }}</p>
+            </div>
+        {% endif %}
+
+        <dl class="settings">
+            <div>
+                <dt>学生</dt>
+                <dd>{{ submission.student.display_name|default:submission.student.user_id }}</dd>
+            </div>
+            <div>
+                <dt>账号</dt>
+                <dd>{{ submission.student.user_id }}</dd>
+            </div>
+            <div>
+                <dt>提交时间</dt>
+                <dd>{{ submission.created_at|date:"Y-m-d H:i" }}</dd>
+            </div>
+        </dl>
+    </div>
+</section>
+
+<section class="panel form-panel panel--gap" aria-labelledby="answer-title">
+    <div class="panel__head">
+        <h2 id="answer-title">学生回答</h2>
+    </div>
+
+    <div class="panel__body">
+        <div class="submission-answer">{{ submission.answer|default:"未填写答案" }}</div>
+    </div>
+</section>
+
+<section class="panel form-panel panel--gap" aria-labelledby="grade-title">
+    <div class="panel__head">
+        <h2 id="grade-title">批改结果</h2>
+    </div>
+
+    <form class="panel__body" method="post">
+        {% csrf_token %}
+
+        {% if form.non_field_errors %}
+            <div class="form-errors" role="alert">
+                {% for error in form.non_field_errors %}
+                    <p>{{ error }}</p>
+                {% endfor %}
+            </div>
+        {% endif %}
+
+        <div class="form-stack">
+            {% for field in form %}
+                {% include "management/_field.html" with field=field %}
+            {% endfor %}
+        </div>
+
+        {% if submission.graded_at %}
+            <p class="muted" style="margin-top: var(--ak-space-3);">
+                上次批改：{{ submission.graded_by.display_name|default:submission.graded_by.user_id|default:"已删除用户" }} · {{ submission.graded_at|date:"Y-m-d H:i" }}
+            </p>
+        {% endif %}
+
+        <div class="form-actions">
+            <button class="btn" type="submit">保存批改</button>
+        </div>
+    </form>
+</section>
+
+<section class="panel form-panel panel--gap" aria-labelledby="return-title">
+    <div class="panel__head">
+        <h2 id="return-title">打回作业</h2>
+    </div>
+
+    <form class="panel__body" method="post">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="return_submission">
+
+        <div class="form-stack">
+            {% include "management/_field.html" with field=return_form.reason %}
+        </div>
+
+        <div class="form-actions">
+            <button class="btn btn--danger" type="submit">打回作业</button>
+        </div>
+    </form>
+</section>
+{% endblock %}

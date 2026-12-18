@@ -12,10 +12,11 @@ class ManagementContextMixin:
         params = self.request.GET.copy()
         params.pop("page", None)
 
+        audience = "admin" if self.request.user.is_admin else "teacher"
         context.update(
             {
-                "audience": "admin",
-                "role_label": ROLE_LABEL["admin"],
+                "audience": audience,
+                "role_label": ROLE_LABEL[audience],
                 "active_nav": self.active_nav,
                 "querystring": params.urlencode(),
             }

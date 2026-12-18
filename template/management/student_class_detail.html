@@ -1,0 +1,47 @@
+{% extends "management/base.html" %}
+
+{% block title %}{{ page_title }}{% endblock %}
+
+{% block management_content %}
+<section class="hero">
+    <p class="meta">STUDENT · CLASS · {{ classroom.serial }}</p>
+    <h1>{{ classroom.name|default:"未命名班级" }}</h1>
+    <p class="lede">{{ classroom.subject|default:"未设置科目" }} · {{ classroom.term|default:"未设置学期" }} · 查看班级基本信息。</p>
+</section>
+
+<section class="panel" aria-labelledby="class-info-title">
+    <div class="panel__head">
+        <h2 id="class-info-title">班级基本信息</h2>
+    </div>
+    <div class="panel__body">
+        <dl class="settings">
+            <div>
+                <dt>班级名称</dt>
+                <dd>{{ classroom.name|default:"未命名班级" }}</dd>
+            </div>
+            <div>
+                <dt>班级编号</dt>
+                <dd><span class="uuid">{{ classroom.serial }}</span></dd>
+            </div>
+            <div>
+                <dt>科目</dt>
+                <dd>{{ classroom.subject|default:"未设置科目" }}</dd>
+            </div>
+            <div>
+                <dt>学期</dt>
+                <dd>{{ classroom.term|default:"未设置学期" }}</dd>
+            </div>
+            <div>
+                <dt>授课教师</dt>
+                <dd>
+                    {% for teaching in classroom.teachings.all %}
+                        {{ teaching.teacher.display_name|default:teaching.teacher.user_id }}{% if not forloop.last %}、{% endif %}
+                    {% empty %}
+                        未安排
+                    {% endfor %}
+                </dd>
+            </div>
+        </dl>
+    </div>
+</section>
+{% endblock %}
