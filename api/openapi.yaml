@@ -1,0 +1,367 @@
+﻿openapi: 3.0.3
+info:
+  title: ClassAgent REST API
+  version: 1.0.0
+  description: >
+    ClassAgent 通用只读 REST API。数据范围由认证身份和角色决定。
+    多用户 Dify Agent 使用 X-ClassAgent-User-Token 短期签名用户令牌；
+    其他客户端也可使用 Authorization: Bearer ca_xxx。
+servers:
+  - url: http://host.docker.internal:8000/api/v1
+    description: Dify Docker 容器访问宿主机 Django（按实际部署地址修改）
+
+paths:
+  /me/:
+    get:
+      operationId: getMe
+      summary: 获取当前账号信息
+      description: 返回当前认证账号的基础信息。
+      parameters:
+        - $ref: "#/components/parameters/ClassAgentUserToken"
+      responses:
+        "200":
+          description: 当前账号信息
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserSummary"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /classrooms/:
+    get:
+      operationId: listClassrooms
+      summary: 查询当前账号可见的班级列表
+      description: >
+        学生返回已选班级，教师返回任教或创建的班级，管理员返回全部班级。
+        支持分页。
+      parameters:
+        - $ref: "#/components/parameters/ClassAgentUserToken"
+        - name: page
+          in: query
+          required: false
+          description: 页码，默认 1
+          schema:
+            type: integer
+            minimum: 1
+      responses:
+        "200":
+          description: 班级分页列表
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PaginatedClassrooms"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /classrooms/{serial}/:
+    get:
+      operationId: getClassroom
+      summary: 查询班级详情
+      parameters:
+        - $ref: "#/components/parameters/ClassAgentUserToken"
+        - name: serial
+          in: path
+          required: true
+          description: 班级 UUID
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: 班级详情
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Classroom"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /classrooms/{serial}/assignments/:
+    get:
+      operationId: listClassroomAssignments
+      summary: 查询指定班级的作业列表
+      description: 仅返回当前账号有权查看的班级作业。
+      parameters:
+        - $ref: "#/components/parameters/ClassAgentUserToken"
+        - name: serial
+          in: path
+          required: true
+          description: 班级 UUID
+          schema:
+            type: string
+            format: uuid
+        - name: page
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+      responses:
+        "200":
+          description: 作业分页列表
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PaginatedAssignments"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /assignments/:
+    get:
+      operationId: listAssignments
+      summary: 查询当前账号可见的作业列表
+      description: >
+        学生附带自己的提交状态、得分和评语；教师附带提交数量；
+        管理员可查看全部作业。
+      parameters:
+        - $ref: "#/components/parameters/ClassAgentUserToken"
+        - name: q
+          in: query
+          required: false
+          description: 按作业标题、题目内容、班级名称、科目或学期模糊查询
+          schema:
+            type: string
+        - name: classroom
+          in: query
+          required: false
+          description: 按班级 UUID 筛选
+          schema:
+            type: string
+            format: uuid
+        - name: page
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+      responses:
+        "200":
+          description: 作业分页列表
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PaginatedAssignments"
+        "400":
+          description: 参数错误，例如 classroom 不是合法 UUID
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /assignments/{serial}/:
+    get:
+      operationId: getAssignment
+      summary: 查询单份作业详情
+      parameters:
+        - $ref: "#/components/parameters/ClassAgentUserToken"
+        - name: serial
+          in: path
+          required: true
+          description: 作业 UUID
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: 作业详情
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Assignment"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+components:
+  parameters:
+    ClassAgentUserToken:
+      name: X-ClassAgent-User-Token
+      in: header
+      required: true
+      description: ClassAgent 签发的短期只读用户令牌，由聊天后端通过 Dify inputs.classagent_user_token 提供。
+      schema:
+        type: string
+
+  responses:
+    Unauthorized:
+      description: API Key 缺失、无效、过期或账号停用
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    NotFound:
+      description: 资源不存在或当前账号无权访问
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+
+  schemas:
+    Error:
+      type: object
+      properties:
+        detail:
+          type: string
+
+    UserSummary:
+      type: object
+      properties:
+        serial:
+          type: string
+          format: uuid
+        user_id:
+          type: string
+        display_name:
+          type: string
+        role:
+          type: string
+          enum:
+            - ADMIN
+            - TEACHER
+            - STUDENT
+            - GUEST
+
+    Classroom:
+      type: object
+      properties:
+        serial:
+          type: string
+          format: uuid
+        name:
+          type: string
+        subject:
+          type: string
+        term:
+          type: string
+        created_by:
+          $ref: "#/components/schemas/UserSummary"
+        teachers:
+          type: array
+          items:
+            type: string
+        assignment_count:
+          type: integer
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    SubmissionSummary:
+      type: object
+      properties:
+        serial:
+          type: string
+          format: uuid
+        status:
+          type: string
+          enum:
+            - pending
+            - graded
+            - returned
+        answer:
+          type: string
+        score:
+          type: string
+          nullable: true
+        feedback:
+          type: string
+        returned_at:
+          type: string
+          format: date-time
+          nullable: true
+        return_reason:
+          type: string
+        graded_at:
+          type: string
+          format: date-time
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    Assignment:
+      type: object
+      properties:
+        serial:
+          type: string
+          format: uuid
+        title:
+          type: string
+        content:
+          type: string
+        question_type:
+          type: string
+          enum:
+            - short_answer
+        question_type_display:
+          type: string
+        full_score:
+          type: string
+          description: 作业满分，字符串形式十进制数
+          example: "100.00"
+        allow_edit_after_submit:
+          type: boolean
+        classroom:
+          $ref: "#/components/schemas/Classroom"
+        created_by:
+          $ref: "#/components/schemas/UserSummary"
+        my_submission:
+          allOf:
+            - $ref: "#/components/schemas/SubmissionSummary"
+          nullable: true
+          description: 仅学生账号有值，未提交时为 null
+        submission_count:
+          type: integer
+          nullable: true
+          description: 仅教师/管理员账号返回提交数量，学生为 null
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    PaginatedClassrooms:
+      type: object
+      properties:
+        count:
+          type: integer
+        next:
+          type: string
+          nullable: true
+        previous:
+          type: string
+          nullable: true
+        results:
+          type: array
+          items:
+            $ref: "#/components/schemas/Classroom"
+
+    PaginatedAssignments:
+      type: object
+      properties:
+        count:
+          type: integer
+        next:
+          type: string
+          nullable: true
+        previous:
+          type: string
+          nullable: true
+        results:
+          type: array
+          items:
+            $ref: "#/components/schemas/Assignment"

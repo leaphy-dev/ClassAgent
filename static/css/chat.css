@@ -111,12 +111,20 @@
 
 .rail__list { display: flex; flex-direction: column; gap: 2px; }
 
+.rail__entry {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+}
+
 .rail__item {
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: var(--ak-space-2);
-    width: 100%;
+    flex: 1;
+    min-width: 0;
+    width: auto;
     padding: .55rem .6rem;
     border: 0;
     border-left: 2px solid transparent;
@@ -155,6 +163,28 @@
     font-family: var(--ak-font-mono);
     font-size: .66rem;
     font-variant-numeric: tabular-nums;
+}
+
+.rail__delete {
+    flex: 0 0 auto;
+    width: 1.6rem;
+    height: 1.6rem;
+    padding: 0;
+    border: 0;
+    border-radius: var(--ak-radius-subtle);
+    background: transparent;
+    color: var(--ak-text-secondary);
+    font: inherit;
+    font-size: 1rem;
+    line-height: 1;
+    cursor: pointer;
+}
+
+.rail__delete:hover,
+.rail__delete:focus-visible {
+    color: #ff9b9b;
+    background: rgba(227, 59, 59, .12);
+    outline: none;
 }
 
 .rail__context {

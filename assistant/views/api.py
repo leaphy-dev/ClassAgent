@@ -13,6 +13,7 @@ from ..models import Conversation,Message
 from django.utils import timezone
 
 from assistant.dify import DifyClient, DifyError
+from api.tokens import UserTokenService
 
 MAX_HISTORY = 50
 
@@ -37,7 +38,13 @@ def parse_chat_request(request) -> dict:
         
         if len(query)>20000:
             raise InvalidPayload("问题最多20000字")
-        
+
+        inputs = data.get("inputs")
+        if inputs is None:
+            inputs = {}
+        if not isinstance(inputs, dict):
+            raise InvalidPayload("inputs 必须是 JSON 对象")
+
         raw_id=data.get("conversation_id")
         conversation_id=None
 
@@ -48,8 +55,9 @@ def parse_chat_request(request) -> dict:
             except(TypeError,ValueError) as exc:
                 raise InvalidPayload("conversation_id必须是整数")from exc
             
-        return {"query":query,
-                "conversation_id":conversation_id}
+        return {"query": query,
+                "conversation_id": conversation_id,
+                "inputs": inputs}
 
 
 def get_conversation(user, conversation_id):
@@ -71,7 +79,7 @@ class StreamView(LoginRequiredMixin, View):
     # 类属性只保存工厂/类型，真正的客户端实例按请求创建在当前视图实例上。
     client_class = DifyClient
 
-    def _stream(self, request, conversation, assistant, query):
+    def _stream(self, request, conversation, assistant, query, inputs):
         client = self.client
         started = time.monotonic()
         dify_user = f"ca-{request.user.pk}" # 使用主键
@@ -94,6 +102,7 @@ class StreamView(LoginRequiredMixin, View):
 
         def generate():
             nonlocal usage
+            answer_event_kind = None
             try:
                 yield _sse("meta", {
                     "conversation_id": str(conversation.conversation_id),
@@ -104,6 +113,7 @@ class StreamView(LoginRequiredMixin, View):
                     query=query,
                     user=dify_user,
                     conversation_id=conversation.dify_conversation_id,
+                    inputs=inputs,
                 ):
                     kind = event.get("event")
 
@@ -118,6 +128,10 @@ class StreamView(LoginRequiredMixin, View):
                     if kind in ("message", "agent_message"):
                         text = event.get("answer") or ""
                         if text:
+                            if answer_event_kind is None:
+                                answer_event_kind = kind
+                            elif kind != answer_event_kind:
+                                continue
                             buffer.append(text)
                             yield _sse("delta", {"text": text})
 
@@ -245,7 +259,19 @@ class StreamView(LoginRequiredMixin, View):
                     )
 
                 query = payload["query"]
-                return self._stream(request, conversation, assistant, query)
+                inputs = {
+                    **payload["inputs"],
+                    "classagent_user_token": UserTokenService.issue(
+                        request.user
+                    ),
+                }
+                return self._stream(
+                    request,
+                    conversation,
+                    assistant,
+                    query,
+                    inputs,
+                )
 
 
         except InvalidPayload as e:
@@ -282,6 +308,33 @@ class ConversationListView(LoginRequiredMixin, View):
                 for c in conversations
             ]
         })
+
+
+class ConversationDeleteView(LoginRequiredMixin, View):
+    """DELETE/POST /assistant/api/conversations/<uuid>/delete/"""
+
+    def post(self, request, conversation_id):
+        return self._delete(request, conversation_id)
+
+    def delete(self, request, conversation_id):
+        return self._delete(request, conversation_id)
+
+    @staticmethod
+    def _delete(request, conversation_id):
+        conversation = Conversation.objects.filter(
+            conversation_id=conversation_id,
+            user=request.user,
+        ).first()
+        if conversation is None:
+            return JsonResponse({"detail": "会话不存在"}, status=404)
+
+        conversation.delete()
+        return JsonResponse(
+            {
+                "deleted": True,
+                "conversation_id": str(conversation_id),
+            }
+        )
 
 
 class MessageListView(LoginRequiredMixin, View):

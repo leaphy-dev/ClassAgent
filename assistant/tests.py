@@ -7,6 +7,38 @@ from assistant.dify import DifyClient, DifyError
 from core.services import RuntimeSettingService
 
 
+class ChatRequestParsingTests(TestCase):
+    def test_inputs_are_parsed_and_defaulted(self):
+        from django.test import RequestFactory
+
+        from assistant.views.api import InvalidPayload, parse_chat_request
+
+        factory = RequestFactory()
+        request = factory.post(
+            "/assistant/api/stream/",
+            data='{"query": "你好", "inputs": {"subject": "数学"}}',
+            content_type="application/json",
+        )
+        payload = parse_chat_request(request)
+        self.assertEqual(payload["query"], "你好")
+        self.assertEqual(payload["inputs"], {"subject": "数学"})
+
+        request = factory.post(
+            "/assistant/api/stream/",
+            data='{"query": "你好"}',
+            content_type="application/json",
+        )
+        self.assertEqual(parse_chat_request(request)["inputs"], {})
+
+        request = factory.post(
+            "/assistant/api/stream/",
+            data='{"query": "你好", "inputs": "bad"}',
+            content_type="application/json",
+        )
+        with self.assertRaises(InvalidPayload):
+            parse_chat_request(request)
+
+
 class DifyClientTests(TestCase):
     def setUp(self):
         cache.clear()
@@ -205,3 +237,182 @@ class DifyClientTests(TestCase):
                 client.run_workflow(inputs={}, user="ca-test")
 
         self.assertEqual(context.exception.code, "upstream_http")
+
+
+class ConversationApiTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        from django.contrib.auth import get_user_model
+        from user.models.enum import UserRole
+
+        User = get_user_model()
+        cls.student = User.objects.create_user(
+            user_id="chat-student",
+            email="chat-student@example.com",
+            password="pass12345",
+            role=UserRole.STUDENT,
+        )
+        cls.other = User.objects.create_user(
+            user_id="chat-other",
+            email="chat-other@example.com",
+            password="pass12345",
+            role=UserRole.STUDENT,
+        )
+
+    def setUp(self):
+        cache.clear()
+
+    def test_delete_own_conversation_and_messages(self):
+        from assistant.models import Conversation, Message
+        from django.urls import reverse
+
+        conversation = Conversation.objects.create(
+            user=self.student,
+            title="待删除对话",
+        )
+        Message.objects.create(
+            conversation=conversation,
+            role=Message.Role.USER,
+            content="你好",
+        )
+        self.client.force_login(self.student)
+
+        response = self.client.post(
+            reverse(
+                "assistant:conversation_delete",
+                kwargs={"conversation_id": conversation.conversation_id},
+            )
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(
+            Conversation.objects.filter(pk=conversation.pk).exists()
+        )
+        self.assertFalse(
+            Message.objects.filter(conversation_id=conversation.pk).exists()
+        )
+
+    def test_cannot_delete_other_users_conversation(self):
+        from assistant.models import Conversation
+        from django.urls import reverse
+
+        conversation = Conversation.objects.create(
+            user=self.student,
+            title="别人的对话",
+        )
+        self.client.force_login(self.other)
+
+        response = self.client.post(
+            reverse(
+                "assistant:conversation_delete",
+                kwargs={"conversation_id": conversation.conversation_id},
+            )
+        )
+
+        self.assertEqual(response.status_code, 404)
+        self.assertTrue(
+            Conversation.objects.filter(pk=conversation.pk).exists()
+        )
+
+    def test_delete_endpoint_rejects_get(self):
+        from assistant.models import Conversation
+        from django.urls import reverse
+
+        conversation = Conversation.objects.create(
+            user=self.student,
+            title="GET 删除",
+        )
+        self.client.force_login(self.student)
+
+        response = self.client.get(
+            reverse(
+                "assistant:conversation_delete",
+                kwargs={"conversation_id": conversation.conversation_id},
+            )
+        )
+
+        self.assertEqual(response.status_code, 405)
+
+    def test_assistant_page_and_navigation_for_all_roles(self):
+        from django.contrib.auth import get_user_model
+        from django.urls import reverse
+        from user.models.enum import UserRole
+
+        User = get_user_model()
+        for index, role in enumerate(
+            (UserRole.ADMIN, UserRole.TEACHER, UserRole.STUDENT)
+        ):
+            user = User.objects.create_user(
+                user_id=f"chat-nav-{index}",
+                email=f"chat-nav-{index}@example.com",
+                password="pass12345",
+                role=role,
+            )
+            self.client.force_login(user)
+
+            response = self.client.get(reverse("assistant:chat"))
+            self.assertEqual(response.status_code, 200)
+
+            response = self.client.get(reverse("core:dashboard"))
+            self.assertContains(response, reverse("assistant:chat"))
+
+    def test_stream_does_not_duplicate_message_and_agent_message(self):
+        import json
+
+        from assistant.models import Conversation, Message
+        from assistant.views.api import StreamView
+        from django.urls import reverse
+
+        class FakeClient:
+            def __init__(self):
+                pass
+
+            def stream(
+                self,
+                *,
+                query,
+                user,
+                conversation_id="",
+                inputs=None,
+            ):
+                yield {
+                    "event": "agent_message",
+                    "answer": "你好",
+                    "conversation_id": "dify-conv-1",
+                }
+                yield {
+                    "event": "message",
+                    "answer": "你好",
+                    "conversation_id": "dify-conv-1",
+                }
+                yield {
+                    "event": "message_end",
+                    "message_id": "dify-msg-1",
+                    "metadata": {
+                        "usage": {
+                            "prompt_tokens": 3,
+                            "completion_tokens": 5,
+                        }
+                    },
+                }
+
+        self.client.force_login(self.student)
+        with patch.object(StreamView, "client_class", FakeClient):
+            response = self.client.post(
+                reverse("assistant:stream"),
+                data=json.dumps({"query": "你好"}),
+                content_type="application/json",
+            )
+            body = b"".join(response.streaming_content).decode("utf-8")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(body.count('"text": "你好"'), 1)
+        conversation = Conversation.objects.get(user=self.student)
+        self.assertEqual(conversation.dify_conversation_id, "dify-conv-1")
+        assistant = Message.objects.get(
+            conversation=conversation,
+            role=Message.Role.ASSISTANT,
+        )
+        self.assertEqual(assistant.content, "你好")
+        self.assertEqual(assistant.prompt_tokens, 3)
+        self.assertEqual(assistant.completion_tokens, 5)

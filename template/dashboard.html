@@ -9,6 +9,7 @@
         <p class="dash__side-title">导航</p>
         <nav class="dash__nav">
             <a class="dash__link is-active" href="{% url 'core:dashboard' %}">工作台</a>
+            <a class="dash__link" href="{% url 'assistant:chat' %}">智能助手</a>
         </nav>
 
         {% if audience == "student" %}

@@ -328,7 +328,11 @@
         state.controller = new AbortController();
 
         streamRequest(
-            { query: text, conversation_id: state.conversationId },
+            {
+                query: text,
+                conversation_id: state.conversationId,
+                inputs: {}
+            },
             function (name, data) {
                 if (name === 'meta') {
                     state.conversationId = data.conversation_id;
@@ -409,6 +413,9 @@
         scroll.innerHTML = '';
 
         conversations.forEach(function (item) {
+            var entry = document.createElement('div');
+            entry.className = 'rail__entry';
+
             var btn = document.createElement('button');
             btn.type = 'button';
             btn.className = 'rail__item' + (item.conversation_id === activeId ? ' is-active' : '');
@@ -424,7 +431,44 @@
 
             btn.appendChild(title);
             btn.appendChild(meta);
-            scroll.appendChild(btn);
+
+            var del = document.createElement('button');
+            del.type = 'button';
+            del.className = 'rail__delete';
+            del.setAttribute('data-delete-conversation', item.conversation_id);
+            del.setAttribute('aria-label', '删除对话');
+            del.title = '删除对话';
+            del.textContent = '×';
+
+            entry.appendChild(btn);
+            entry.appendChild(del);
+            scroll.appendChild(entry);
+        });
+    }
+
+    function deleteConversation(id) {
+        if (!id) return;
+        if (state.streaming && state.conversationId === id) return;
+        if (!window.confirm('确认删除该对话？')) return;
+
+        fetch('/assistant/api/conversations/' + encodeURIComponent(id) + '/delete/', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRFToken': csrfToken()
+            },
+            body: '{}'
+        }).then(function (res) {
+            if (!res.ok) throw new Error('删除失败');
+            return res.json();
+        }).then(function () {
+            if (state.conversationId === id) {
+                newChat();
+            } else {
+                loadRail();
+            }
+        }).catch(function () {
+            window.alert('删除对话失败，请稍后重试。');
         });
     }
 
@@ -602,6 +646,12 @@
 
         var prompt = e.target.closest('[data-prompt]');
         if (prompt) { send(prompt.getAttribute('data-prompt')); return; }
+
+        var del = e.target.closest('[data-delete-conversation]');
+        if (del) {
+            deleteConversation(del.getAttribute('data-delete-conversation'));
+            return;
+        }
 
         var item = e.target.closest('[data-conversation]');
         if (item) { openConversation(item.getAttribute('data-conversation')); return; }

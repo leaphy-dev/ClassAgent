@@ -2,6 +2,26 @@ from rest_framework.authentication import BaseAuthentication
 from rest_framework.exceptions import AuthenticationFailed
 
 from .services import ApiAuthError, ApiService
+from .tokens import UserTokenError, UserTokenService
+
+
+class UserTokenAuthentication(BaseAuthentication):
+    """Authenticate delegated users via X-ClassAgent-User-Token."""
+
+    def authenticate(self, request):
+        raw = (request.headers.get("X-ClassAgent-User-Token") or "").strip()
+        if not raw:
+            return None
+
+        try:
+            user = UserTokenService.verify(raw)
+        except UserTokenError as exc:
+            raise AuthenticationFailed(str(exc)) from exc
+
+        return user, {"type": "user_token"}
+
+    def authenticate_header(self, request):
+        return "UserToken"
 
 
 class APIKeyAuthentication(BaseAuthentication):

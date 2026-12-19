@@ -1,2 +1,7 @@
 from .chat import ChatView
-from .api import StreamView, ConversationListView, MessageListView
+from .api import (
+    ConversationDeleteView,
+    ConversationListView,
+    MessageListView,
+    StreamView,
+)
