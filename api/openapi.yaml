@@ -4,11 +4,12 @@ info:
   version: 1.0.0
   description: >
     ClassAgent 通用只读 REST API。数据范围由认证身份和角色决定。
-    多用户 Dify Agent 使用 X-ClassAgent-User-Token 短期签名用户令牌；
+    Dify Agent 调用工具时，从最新用户消息的 [CLASSAGENT_CONTEXT] 读取
+    classagent_user_token，并作为 X-ClassAgent-User-Token 请求头传入；
     其他客户端也可使用 Authorization: Bearer ca_xxx。
 servers:
-  - url: http://host.docker.internal:8000/api/v1
-    description: Dify Docker 容器访问宿主机 Django（按实际部署地址修改）
+  - url: https://classagent.kei.ink:9443/api/v1
+    description: ClassAgent 公网 API 地址
 
 paths:
   /me/:
@@ -186,7 +187,7 @@ components:
       name: X-ClassAgent-User-Token
       in: header
       required: true
-      description: ClassAgent 签发的短期只读用户令牌，由聊天后端通过 Dify inputs.classagent_user_token 提供。
+      description: ClassAgent 签发的短期只读用户令牌。Agent 从最新用户消息的 [CLASSAGENT_CONTEXT] 中读取 classagent_user_token 并传入。
       schema:
         type: string
 
