@@ -1,4 +1,5 @@
 {% extends "management/base.html" %}
+{% load static %}
 
 {% block title %}{{ page_title }}{% endblock %}
 
@@ -73,9 +74,45 @@
         {% endif %}
 
         <div class="form-stack">
-            {% for field in form %}
-                {% include "management/_field.html" with field=field %}
-            {% endfor %}
+            {% include "management/_field.html" with field=form.score %}
+            {% include "management/_field.html" with field=form.feedback %}
+
+            <div class="field">
+                <label class="field__label" for="ai-grade-requirement">AI 辅助批改</label>
+                <textarea class="input" id="ai-grade-requirement" rows="2" placeholder="可选，例如：重点检查解题步骤"></textarea>
+                <p class="field__hint">调用 Dify 工作流生成得分和评语建议，返回后可点击「填入来自AI的批改」填入表单。</p>
+
+                <div class="ai-generate__actions">
+                    <button
+                        class="btn btn--small"
+                        type="button"
+                        id="ai-grade-button"
+                        data-ai-grade-url="{% url 'core:class_submission_ai_grade' classroom.serial assignment.serial submission.serial %}"
+                        data-score-target="id_score"
+                        data-feedback-target="id_feedback"
+                    >AI 辅助批改</button>
+                    <span class="field__hint" id="ai-grade-status" aria-live="polite"></span>
+                </div>
+
+                <div class="form-errors ai-generate__error" id="ai-grade-error" role="alert" hidden></div>
+            </div>
+
+            <div class="field" id="ai-grade-result" aria-live="polite" hidden>
+                <span class="field__label">AI 批改建议</span>
+                <div class="ai-suggestion">
+                    <div class="ai-suggestion__item">
+                        <span class="ai-suggestion__label">建议得分</span>
+                        <strong class="ai-suggestion__value" id="ai-grade-result-score"></strong>
+                    </div>
+                    <div class="ai-suggestion__item">
+                        <span class="ai-suggestion__label">建议评语</span>
+                        <p class="ai-suggestion__feedback" id="ai-grade-result-feedback"></p>
+                    </div>
+                    <div class="ai-suggestion__actions">
+                        <button class="btn btn--small" type="button" id="ai-grade-apply-button">填入来自AI的批改</button>
+                    </div>
+                </div>
+            </div>
         </div>
 
         {% if submission.graded_at %}
@@ -108,4 +145,6 @@
         </div>
     </form>
 </section>
+
+<script src="{% static 'js/submission_ai.js' %}?v=2"></script>
 {% endblock %}

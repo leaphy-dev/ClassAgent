@@ -66,7 +66,7 @@ class SettingsView(AdminRequiredMixin, View):
         form.fields["workflow_assignment_grade_api_key"].help_text = (
             "已配置，留空表示不修改。"
             if grade_workflow_key_configured
-            else "尚未配置自动批改工作流 API Key。"
+            else "尚未配置 AI 批改工作流 API Key。"
         )
         email_password_configured = bool(
             RuntimeSettingService().get("email.password")

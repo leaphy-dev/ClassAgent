@@ -1,26 +1,25 @@
 from django.urls import path
 
 from .views import (
+    AssignmentListView,
     ClassroomAssignmentAIGenerateView,
     ClassroomAssignmentCreateView,
+    ClassroomAssignmentDeleteView,
     ClassroomAssignmentDetailView,
     ClassroomAssignmentsView,
     ClassroomAssignmentUpdateView,
     ClassroomCreateView,
+    ClassroomDetailView,
     ClassroomListView,
     ClassroomMembersView,
+    ClassroomSubmissionAIGradeView,
     ClassroomSubmissionDetailView,
-    ClassroomUpdateView,
     DashboardView,
     HomeView,
     ProfileView,
     SettingsExportView,
     SettingsImportView,
     SettingsView,
-    StudentAssignmentDetailView,
-    StudentAssignmentListView,
-    StudentClassDetailView,
-    StudentClassListView,
     UpdateDisplayNameView,
     UserCreateView,
     UserDeleteView,
@@ -52,13 +51,13 @@ urlpatterns = [
         name="settings_import",
     ),
 
-    # 班级管理（管理员 / 教师）
+    # 班级列表与班级基本信息（按角色渲染）
     path("dashboard/classes/", ClassroomListView.as_view(), name="classes"),
     path("dashboard/classes/new/", ClassroomCreateView.as_view(), name="class_create"),
     path(
-        "dashboard/classes/<uuid:serial>/edit/",
-        ClassroomUpdateView.as_view(),
-        name="class_edit",
+        "dashboard/classes/<uuid:serial>/",
+        ClassroomDetailView.as_view(),
+        name="class_detail",
     ),
     path(
         "dashboard/classes/<uuid:serial>/members/",
@@ -91,32 +90,23 @@ urlpatterns = [
         name="class_assignment_edit",
     ),
     path(
+        "dashboard/classes/<uuid:serial>/assignments/<uuid:assignment_serial>/delete/",
+        ClassroomAssignmentDeleteView.as_view(),
+        name="class_assignment_delete",
+    ),
+    path(
         "dashboard/classes/<uuid:serial>/assignments/<uuid:assignment_serial>/submissions/<uuid:submission_serial>/",
         ClassroomSubmissionDetailView.as_view(),
         name="class_submission_detail",
     ),
+    path(
+        "dashboard/classes/<uuid:serial>/assignments/<uuid:assignment_serial>/submissions/<uuid:submission_serial>/ai-grade/",
+        ClassroomSubmissionAIGradeView.as_view(),
+        name="class_submission_ai_grade",
+    ),
 
-    # 学生端
-    path(
-        "dashboard/student/classes/",
-        StudentClassListView.as_view(),
-        name="student_classes",
-    ),
-    path(
-        "dashboard/student/classes/<uuid:serial>/",
-        StudentClassDetailView.as_view(),
-        name="student_class_detail",
-    ),
-    path(
-        "dashboard/student/assignments/",
-        StudentAssignmentListView.as_view(),
-        name="student_assignments",
-    ),
-    path(
-        "dashboard/student/assignments/<uuid:assignment_serial>/",
-        StudentAssignmentDetailView.as_view(),
-        name="student_assignment_detail",
-    ),
+    # 作业列表（按角色渲染）
+    path("dashboard/assignments/", AssignmentListView.as_view(), name="assignments"),
 
     # 用户管理（仅管理员）
     path("dashboard/users/", UserListView.as_view(), name="users"),

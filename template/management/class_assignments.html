@@ -25,9 +25,6 @@
                 <li class="member-row">
                     <div class="member-row__identity">
                         <strong>{{ assignment.title }}</strong>
-                        {% if assignment.content %}
-                            <span>{{ assignment.content|truncatechars:120 }}</span>
-                        {% endif %}
                         <span class="member-row__meta">
                             {{ assignment.get_question_type_display }} ·
                             {{ assignment.created_by.display_name|default:assignment.created_by.user_id }} ·
@@ -39,6 +36,7 @@
                     <div class="row-actions">
                         <a class="btn btn--ghost btn--small" href="{% url 'core:class_assignment_edit' classroom.serial assignment.serial %}">编辑</a>
                         <a class="btn btn--ghost btn--small" href="{% url 'core:class_assignment_detail' classroom.serial assignment.serial %}">查看</a>
+                        <a class="btn btn--ghost btn--danger btn--small" href="{% url 'core:class_assignment_delete' classroom.serial assignment.serial %}">删除</a>
                     </div>
                 </li>
             {% empty %}

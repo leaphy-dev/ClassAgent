@@ -28,6 +28,7 @@ class AssignmentAdmin(admin.ModelAdmin):
         "title",
         "classroom",
         "question_type",
+        "full_score",
         "allow_edit_after_submit",
         "created_at",
     )

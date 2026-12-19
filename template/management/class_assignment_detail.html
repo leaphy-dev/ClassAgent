@@ -9,12 +9,14 @@
     <p class="lede">{{ assignment.content|default:"暂无题目内容" }}</p>
     <p class="meta">
         {{ assignment.get_question_type_display }} ·
+        满分 {{ assignment.full_score }} ·
         {{ assignment.created_by.display_name|default:assignment.created_by.user_id }} ·
         {{ assignment.created_at|date:"Y-m-d H:i" }}
     </p>
 
     <div class="toolbar__actions">
         <a class="btn btn--ghost btn--small" href="{% url 'core:class_assignment_edit' classroom.serial assignment.serial %}">编辑作业</a>
+        <a class="btn btn--ghost btn--danger btn--small" href="{% url 'core:class_assignment_delete' classroom.serial assignment.serial %}">删除作业</a>
     </div>
 </section>
 

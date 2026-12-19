@@ -34,7 +34,7 @@ DIFY_WORKFLOWS = {
         "api_key_setting": "dify.workflow.assignment_generate.api_key",
     },
     "assignment_grade": {
-        "label": "自动作业批改",
+        "label": "AI 辅助作业批改",
         "api_base_setting": "dify.workflow.assignment_grade.api_base",
         "api_key_setting": "dify.workflow.assignment_grade.api_key",
     },
@@ -84,7 +84,7 @@ SETTINGS = {
     "dify.workflow.assignment_grade.api_base": SettingDefinition(
         key="dify.workflow.assignment_grade.api_base",
         group="dify",
-        label="自动批改工作流 API 地址",
+        label="AI 批改工作流 API 地址",
         kind="text",
         default="",
         help_text="留空时使用上方 Chatflow API 地址。",
@@ -92,10 +92,10 @@ SETTINGS = {
     "dify.workflow.assignment_grade.api_key": SettingDefinition(
         key="dify.workflow.assignment_grade.api_key",
         group="dify",
-        label="自动批改工作流 API Key",
+        label="AI 批改工作流 API Key",
         kind="secret",
         default="",
-        help_text="为 Dify 自动作业批改预留，留空表示不修改。",
+        help_text="用于 AI 辅助作业批改，留空表示不修改。",
     ),
     "assistant.welcome_text": SettingDefinition(
         key="assistant.welcome_text",

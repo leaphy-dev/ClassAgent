@@ -14,8 +14,8 @@
         {% if audience == "student" %}
             <p class="dash__side-title dash__side-title--gap">学习</p>
             <nav class="dash__nav">
-                <a class="dash__link" href="{% url 'core:student_classes' %}">班级列表</a>
-                <a class="dash__link" href="{% url 'core:student_assignments' %}">作业列表</a>
+                <a class="dash__link" href="{% url 'core:classes' %}">班级列表</a>
+                <a class="dash__link" href="{% url 'core:assignments' %}">作业列表</a>
             </nav>
         {% endif %}
 

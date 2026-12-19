@@ -39,13 +39,13 @@ class ManagementPageTests(TestCase):
     def setUp(self):
         cache.clear()
 
-    def test_non_admin_is_redirected(self):
+    def test_student_uses_unified_classes_route(self):
         self.client.force_login(self.student)
 
         response = self.client.get(reverse("core:classes"))
 
-        self.assertEqual(response.status_code, 302)
-        self.assertEqual(response.url, reverse("core:dashboard"))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "班级列表")
 
     def test_admin_can_open_management_pages(self):
         self.client.force_login(self.admin)
@@ -206,7 +206,7 @@ class ManagementPageTests(TestCase):
         )
 
         response = self.client.post(
-            reverse("core:class_edit", kwargs={"serial": classroom.serial}),
+            reverse("core:class_detail", kwargs={"serial": classroom.serial}),
             {
                 "name": "??????",
                 "subject": "??",
@@ -466,6 +466,8 @@ class ManagementPageTests(TestCase):
         )
 
         payload["workflow_assignment_generate_api_key"] = ""
+        payload["workflow_assignment_grade_api_base"] = "https://grade.example.com/v1"
+        payload["workflow_assignment_grade_api_key"] = "grade-secret"
         response = self.client.post(reverse("core:settings"), payload)
         self.assertEqual(response.status_code, 302)
         self.assertEqual(
@@ -474,6 +476,238 @@ class ManagementPageTests(TestCase):
             ),
             "workflow-secret",
         )
+        self.assertEqual(
+            RuntimeSettingService().get(
+                "dify.workflow.assignment_grade.api_base"
+            ),
+            "https://grade.example.com/v1",
+        )
+        self.assertEqual(
+            RuntimeSettingService().get(
+                "dify.workflow.assignment_grade.api_key"
+            ),
+            "grade-secret",
+        )
+
+        payload["workflow_assignment_grade_api_key"] = ""
+        response = self.client.post(reverse("core:settings"), payload)
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(
+            RuntimeSettingService().get(
+                "dify.workflow.assignment_grade.api_key"
+            ),
+            "grade-secret",
+        )
+
+    def test_ai_grade_submission_calls_workflow(self):
+        import json
+        from unittest.mock import patch
+
+        from assistant.dify import DifyClient
+
+        self.client.force_login(self.admin)
+        classroom = Classroom.objects.create(
+            serial=uuid.uuid4(),
+            name="AI 批改班",
+            subject="数学",
+            term="2026-秋",
+            created_by=self.admin,
+        )
+        assignment = Assignment.objects.create(
+            classroom=classroom,
+            title="AI 批改作业",
+            content="请说明解题步骤",
+            created_by=self.admin,
+            full_score="120.00",
+        )
+        submission = Submission.objects.create(
+            assignment=assignment,
+            student=self.student,
+            answer="学生的作答内容",
+        )
+        url = reverse(
+            "core:class_submission_ai_grade",
+            kwargs={
+                "serial": classroom.serial,
+                "assignment_serial": assignment.serial,
+                "submission_serial": submission.serial,
+            },
+        )
+        captured = {}
+
+        class FakeClient:
+            def run_workflow(self, *, inputs, user):
+                captured["inputs"] = inputs
+                captured["user"] = user
+                return {"score": "88.5", "feedback": "步骤清晰"}
+
+        with patch.object(
+            DifyClient,
+            "for_workflow",
+            return_value=FakeClient(),
+        ) as for_workflow:
+            response = self.client.post(
+                url,
+                data=json.dumps({"requirement": "重点检查解题步骤"}),
+                content_type="application/json",
+            )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            response.json(),
+            {"score": "88.50", "feedback": "步骤清晰"},
+        )
+        for_workflow.assert_called_once_with("assignment_grade")
+        self.assertEqual(captured["inputs"]["title"], "AI 批改作业")
+        self.assertEqual(captured["inputs"]["content"], "请说明解题步骤")
+        self.assertEqual(captured["inputs"]["subject"], "数学")
+        self.assertEqual(captured["inputs"]["term"], "2026-秋")
+        self.assertEqual(captured["inputs"]["class_name"], "AI 批改班")
+        self.assertEqual(captured["inputs"]["question_type"], "简答题")
+        self.assertEqual(captured["inputs"]["answer"], "学生的作答内容")
+        self.assertEqual(captured["inputs"]["full_score"], "120.00")
+        self.assertEqual(captured["inputs"]["requirement"], "重点检查解题步骤")
+        self.assertTrue(captured["user"].startswith("ca-"))
+        submission.refresh_from_db()
+        self.assertIsNone(submission.score)
+        self.assertEqual(submission.feedback, "")
+
+        page = self.client.get(
+            reverse(
+                "core:class_submission_detail",
+                kwargs={
+                    "serial": classroom.serial,
+                    "assignment_serial": assignment.serial,
+                    "submission_serial": submission.serial,
+                },
+            )
+        )
+        self.assertContains(page, "AI 辅助批改")
+        self.assertContains(page, "填入来自AI的批改")
+        self.assertContains(
+            page,
+            reverse(
+                "core:class_submission_ai_grade",
+                kwargs={
+                    "serial": classroom.serial,
+                    "assignment_serial": assignment.serial,
+                    "submission_serial": submission.serial,
+                },
+            ),
+        )
+
+    def test_ai_grade_submission_errors_and_permissions(self):
+        import json
+        from unittest.mock import patch
+
+        from assistant.dify import DifyClient, DifyError
+
+        classroom = Classroom.objects.create(
+            serial=uuid.uuid4(),
+            name="AI 批改权限班",
+            subject="数学",
+            term="2026-秋",
+            created_by=self.admin,
+        )
+        assignment = Assignment.objects.create(
+            classroom=classroom,
+            title="AI 批改权限作业",
+            created_by=self.admin,
+        )
+        submission = Submission.objects.create(
+            assignment=assignment,
+            student=self.student,
+            answer="答案",
+        )
+        url = reverse(
+            "core:class_submission_ai_grade",
+            kwargs={
+                "serial": classroom.serial,
+                "assignment_serial": assignment.serial,
+                "submission_serial": submission.serial,
+            },
+        )
+        self.client.force_login(self.admin)
+
+        class BadScoreClient:
+            def run_workflow(self, *, inputs, user):
+                return {"score": "abc", "feedback": ""}
+
+        with patch.object(
+            DifyClient,
+            "for_workflow",
+            return_value=BadScoreClient(),
+        ):
+            response = self.client.post(
+                url,
+                data=json.dumps({"requirement": ""}),
+                content_type="application/json",
+            )
+        self.assertEqual(response.status_code, 502)
+        self.assertIn("未返回有效的批改得分", response.json()["detail"])
+
+        with patch.object(
+            DifyClient,
+            "for_workflow",
+            side_effect=DifyError("not_configured", "not configured"),
+        ):
+            response = self.client.post(
+                url,
+                data=json.dumps({"requirement": ""}),
+                content_type="application/json",
+            )
+        self.assertEqual(response.status_code, 503)
+        self.assertIn("AI 批改工作流尚未配置", response.json()["detail"])
+
+        self.client.force_login(self.student)
+        response = self.client.post(
+            url,
+            data=json.dumps({"requirement": ""}),
+            content_type="application/json",
+        )
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response.url, reverse("core:dashboard"))
+
+    def test_manual_grade_cannot_exceed_full_score(self):
+        self.client.force_login(self.admin)
+        classroom = Classroom.objects.create(
+            serial=uuid.uuid4(),
+            name="满分校验班",
+            subject="数学",
+            term="2026-秋",
+            created_by=self.admin,
+        )
+        assignment = Assignment.objects.create(
+            classroom=classroom,
+            title="满分校验作业",
+            created_by=self.admin,
+            full_score="10.00",
+        )
+        submission = Submission.objects.create(
+            assignment=assignment,
+            student=self.student,
+            answer="答案",
+        )
+        url = reverse(
+            "core:class_submission_detail",
+            kwargs={
+                "serial": classroom.serial,
+                "assignment_serial": assignment.serial,
+                "submission_serial": submission.serial,
+            },
+        )
+
+        response = self.client.post(
+            url,
+            {"score": "11", "feedback": "超出满分"},
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "得分不能超过作业满分")
+        self.assertContains(response, "作业满分：10.00")
+        submission.refresh_from_db()
+        self.assertIsNone(submission.score)
+        self.assertIsNone(submission.graded_at)
 
     def test_ai_generate_assignment_calls_workflow(self):
         import json
@@ -495,7 +729,7 @@ class ManagementPageTests(TestCase):
             def run_workflow(self, *, inputs, user):
                 captured["inputs"] = inputs
                 captured["user"] = user
-                return {"title": "AI 标题", "content": "AI 题目内容"}
+                return {"content": "AI 题目内容"}
 
         with patch.object(
             DifyClient,
@@ -507,16 +741,16 @@ class ManagementPageTests(TestCase):
                     "core:class_assignment_ai_generate",
                     kwargs={"serial": classroom.serial},
                 ),
-                data=json.dumps({"requirement": "出一道基础题"}),
+                data=json.dumps(
+                    {"title": "当前作业标题", "requirement": "出一道基础题"}
+                ),
                 content_type="application/json",
             )
 
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(
-            response.json(),
-            {"title": "AI 标题", "content": "AI 题目内容"},
-        )
+        self.assertEqual(response.json(), {"content": "AI 题目内容"})
         for_workflow.assert_called_once_with("assignment_generate")
+        self.assertEqual(captured["inputs"]["title"], "当前作业标题")
         self.assertEqual(captured["inputs"]["subject"], "数学")
         self.assertEqual(captured["inputs"]["term"], "2026-秋")
         self.assertEqual(captured["inputs"]["class_name"], "AI 出题班")
@@ -824,7 +1058,7 @@ class ManagementPageTests(TestCase):
         self.assertContains(response, "教师管理班")
 
         for name in (
-            "core:class_edit",
+            "core:class_detail",
             "core:class_members",
             "core:class_assignments",
             "core:class_assignment_create",
@@ -845,7 +1079,7 @@ class ManagementPageTests(TestCase):
         self.client.force_login(self.teacher)
 
         for name in (
-            "core:class_edit",
+            "core:class_detail",
             "core:class_members",
             "core:class_assignments",
             "core:class_assignment_create",
@@ -875,7 +1109,7 @@ class ManagementPageTests(TestCase):
         self.client.force_login(self.teacher)
 
         response = self.client.get(
-            reverse("core:class_edit", kwargs={"serial": classroom.serial})
+            reverse("core:class_detail", kwargs={"serial": classroom.serial})
         )
 
         self.assertContains(response, "返回上级")
@@ -945,6 +1179,7 @@ class ManagementPageTests(TestCase):
                 "title": "新作业",
                 "content": "请写出 1 + 1 的结果。",
                 "question_type": Assignment.QuestionType.SHORT_ANSWER,
+                "full_score": "100",
             },
         )
         self.assertEqual(response.status_code, 302)
@@ -1087,6 +1322,7 @@ class ManagementPageTests(TestCase):
                 "title": "修改配置作业",
                 "content": "题目",
                 "question_type": Assignment.QuestionType.SHORT_ANSWER,
+                "full_score": "100",
             },
         )
 
@@ -1111,8 +1347,11 @@ class ManagementPageTests(TestCase):
             allow_edit_after_submit=False,
         )
         url = reverse(
-            "core:student_assignment_detail",
-            kwargs={"assignment_serial": assignment.serial},
+            "core:class_assignment_detail",
+            kwargs={
+                "serial": classroom.serial,
+                "assignment_serial": assignment.serial,
+            },
         )
 
         response = self.client.post(url, {"answer": "第一次答案"})
@@ -1195,8 +1434,11 @@ class ManagementPageTests(TestCase):
 
         self.client.force_login(self.student)
         student_url = reverse(
-            "core:student_assignment_detail",
-            kwargs={"assignment_serial": assignment.serial},
+            "core:class_assignment_detail",
+            kwargs={
+                "serial": classroom.serial,
+                "assignment_serial": assignment.serial,
+            },
         )
         page = self.client.get(student_url)
         self.assertContains(page, "请补充解题过程")
@@ -1238,12 +1480,15 @@ class ManagementPageTests(TestCase):
         self.assertContains(response, "编辑作业")
         self.assertContains(response, "旧标题")
 
+        self.assertEqual(str(assignment.full_score), "100.00")
+
         response = self.client.post(
             url,
             {
                 "title": "新标题",
                 "content": "新内容",
                 "question_type": Assignment.QuestionType.SHORT_ANSWER,
+                "full_score": "120.5",
             },
         )
         self.assertEqual(response.status_code, 302)
@@ -1260,8 +1505,86 @@ class ManagementPageTests(TestCase):
         assignment.refresh_from_db()
         self.assertEqual(assignment.title, "新标题")
         self.assertEqual(assignment.content, "新内容")
+        self.assertEqual(str(assignment.full_score), "120.50")
         self.assertEqual(assignment.classroom, classroom)
         self.assertEqual(assignment.created_by, self.admin)
+
+    def test_assignment_can_be_deleted_with_confirmation(self):
+        self.client.force_login(self.admin)
+        classroom = Classroom.objects.create(
+            serial=uuid.uuid4(),
+            name="作业删除班",
+            subject="数学",
+            term="2026-秋",
+            created_by=self.admin,
+        )
+        assignment = Assignment.objects.create(
+            classroom=classroom,
+            title="待删除作业",
+            created_by=self.admin,
+        )
+        Submission.objects.create(
+            assignment=assignment,
+            student=self.student,
+            answer="答案",
+        )
+        url = reverse(
+            "core:class_assignment_delete",
+            kwargs={
+                "serial": classroom.serial,
+                "assignment_serial": assignment.serial,
+            },
+        )
+
+        response = self.client.get(url)
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "待删除作业")
+        self.assertContains(response, "1 份")
+        self.assertTrue(Assignment.objects.filter(pk=assignment.pk).exists())
+
+        response = self.client.post(url, {})
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response.url, url)
+        self.assertTrue(Assignment.objects.filter(pk=assignment.pk).exists())
+
+        response = self.client.post(url, {"confirm": "yes"})
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(
+            response.url,
+            reverse(
+                "core:class_assignments",
+                kwargs={"serial": classroom.serial},
+            ),
+        )
+        self.assertFalse(Assignment.objects.filter(pk=assignment.pk).exists())
+        self.assertFalse(Submission.objects.filter(assignment_id=assignment.pk).exists())
+
+    def test_teacher_cannot_delete_other_class_assignment(self):
+        classroom = Classroom.objects.create(
+            serial=uuid.uuid4(),
+            name="管理员删除班",
+            subject="数学",
+            term="2026-秋",
+            created_by=self.admin,
+        )
+        assignment = Assignment.objects.create(
+            classroom=classroom,
+            title="管理员作业",
+            created_by=self.admin,
+        )
+        self.client.force_login(self.teacher)
+
+        response = self.client.get(
+            reverse(
+                "core:class_assignment_delete",
+                kwargs={
+                    "serial": classroom.serial,
+                    "assignment_serial": assignment.serial,
+                },
+            )
+        )
+
+        self.assertEqual(response.status_code, 404)
 
     def test_teacher_can_edit_taught_class_assignment_only(self):
         classroom = Classroom.objects.create(
@@ -1364,7 +1687,7 @@ class ManagementPageTests(TestCase):
             created_by=self.admin,
         )
 
-        response = self.client.get(reverse("core:student_classes"))
+        response = self.client.get(reverse("core:classes"))
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "学生已选班")
         self.assertNotContains(response, "学生未选班")
@@ -1372,27 +1695,29 @@ class ManagementPageTests(TestCase):
 
         response = self.client.get(
             reverse(
-                "core:student_class_detail",
+                "core:class_detail",
                 kwargs={"serial": mine.serial},
             )
         )
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "班级基本信息")
         self.assertContains(response, "返回上级")
-        self.assertContains(response, f'href="{reverse("core:student_classes")}"')
+        self.assertContains(response, f'href="{reverse("core:classes")}"')
         self.assertNotContains(response, "其他班作业")
 
         response = self.client.get(
             reverse(
-                "core:student_class_detail",
+                "core:class_detail",
                 kwargs={"serial": other.serial},
             )
         )
         self.assertEqual(response.status_code, 404)
 
         response = self.client.get(
-            reverse("core:student_assignments"),
-            {"class": str(mine.serial)},
+            reverse(
+                "core:class_assignments",
+                kwargs={"serial": mine.serial},
+            )
         )
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "学生作业")
@@ -1401,18 +1726,21 @@ class ManagementPageTests(TestCase):
         self.assertContains(response, "返回上级")
         self.assertContains(
             response,
-            f'href="{reverse("core:student_class_detail", kwargs={"serial": mine.serial})}"',
+            f'href="{reverse("core:class_detail", kwargs={"serial": mine.serial})}"',
         )
 
-        response = self.client.get(reverse("core:student_assignments"))
+        response = self.client.get(reverse("core:assignments"))
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "学生作业")
         self.assertContains(response, "返回工作台")
 
         response = self.client.get(
             reverse(
-                "core:student_assignment_detail",
-                kwargs={"assignment_serial": assignment.serial},
+                "core:class_assignment_detail",
+                kwargs={
+                    "serial": mine.serial,
+                    "assignment_serial": assignment.serial,
+                },
             )
         )
         self.assertEqual(response.status_code, 200)
@@ -1420,7 +1748,7 @@ class ManagementPageTests(TestCase):
         self.assertContains(response, "返回上级")
         self.assertContains(
             response,
-            f'href="{reverse("core:student_assignments")}?class={mine.serial}"',
+            f'href="{reverse("core:class_assignments", kwargs={"serial": mine.serial})}"',
         )
 
     def test_student_can_submit_and_update_answer_until_graded(self):
@@ -1441,8 +1769,11 @@ class ManagementPageTests(TestCase):
             created_by=self.admin,
         )
         url = reverse(
-            "core:student_assignment_detail",
-            kwargs={"assignment_serial": assignment.serial},
+            "core:class_assignment_detail",
+            kwargs={
+                "serial": classroom.serial,
+                "assignment_serial": assignment.serial,
+            },
         )
 
         response = self.client.post(url, {"answer": "第一次答案"})
@@ -1476,7 +1807,7 @@ class ManagementPageTests(TestCase):
         self.assertContains(page, "很好")
         self.assertContains(page, "答案不可再修改")
 
-    def test_non_student_cannot_open_student_pages(self):
+    def test_student_cannot_open_staff_only_class_pages(self):
         classroom = Classroom.objects.create(
             serial=uuid.uuid4(),
             name="学生权限班",
@@ -1484,29 +1815,74 @@ class ManagementPageTests(TestCase):
             term="2026-秋",
             created_by=self.admin,
         )
+        self.client.force_login(self.student)
+
+        for url in (
+            reverse("core:class_members", kwargs={"serial": classroom.serial}),
+            reverse(
+                "core:class_assignment_create",
+                kwargs={"serial": classroom.serial},
+            ),
+            reverse("core:class_create"),
+        ):
+            response = self.client.get(url)
+            self.assertEqual(response.status_code, 302)
+            self.assertEqual(response.url, reverse("core:dashboard"))
+
+    def test_unified_pages_render_by_role(self):
+        classroom = Classroom.objects.create(
+            serial=uuid.uuid4(),
+            name="统一路由班",
+            subject="数学",
+            term="2026-秋",
+            created_by=self.admin,
+        )
+        Enrollment.objects.create(classroom=classroom, student=self.student)
         assignment = Assignment.objects.create(
             classroom=classroom,
-            title="权限作业",
+            title="统一路由作业",
             created_by=self.admin,
         )
 
-        for user in (self.admin, self.teacher):
-            self.client.force_login(user)
-            for url in (
-                reverse("core:student_classes"),
-                reverse(
-                    "core:student_class_detail",
-                    kwargs={"serial": classroom.serial},
-                ),
-                reverse("core:student_assignments"),
-                reverse(
-                    "core:student_assignment_detail",
-                    kwargs={"assignment_serial": assignment.serial},
-                ),
-            ):
-                response = self.client.get(url)
-                self.assertEqual(response.status_code, 302)
-                self.assertEqual(response.url, reverse("core:dashboard"))
+        self.client.force_login(self.admin)
+        response = self.client.get(reverse("core:classes"))
+        self.assertContains(response, "全部教学班")
+        response = self.client.get(
+            reverse("core:class_detail", kwargs={"serial": classroom.serial})
+        )
+        self.assertContains(response, "维护班级名称、科目与学期。")
+        response = self.client.get(reverse("core:assignments"))
+        self.assertContains(response, "全部作业")
+        response = self.client.get(
+            reverse(
+                "core:class_assignment_detail",
+                kwargs={
+                    "serial": classroom.serial,
+                    "assignment_serial": assignment.serial,
+                },
+            )
+        )
+        self.assertContains(response, "学生提交")
+
+        self.client.force_login(self.student)
+        response = self.client.get(reverse("core:classes"))
+        self.assertContains(response, "进入班级")
+        response = self.client.get(
+            reverse("core:class_detail", kwargs={"serial": classroom.serial})
+        )
+        self.assertContains(response, "班级基本信息")
+        response = self.client.get(reverse("core:assignments"))
+        self.assertContains(response, "我的作业")
+        response = self.client.get(
+            reverse(
+                "core:class_assignment_detail",
+                kwargs={
+                    "serial": classroom.serial,
+                    "assignment_serial": assignment.serial,
+                },
+            )
+        )
+        self.assertContains(response, "完成作业")
 
     def test_teacher_can_create_assignment_for_taught_class(self):
         classroom = Classroom.objects.create(
@@ -1529,6 +1905,7 @@ class ManagementPageTests(TestCase):
                 "title": "教师作业",
                 "content": "题目",
                 "question_type": Assignment.QuestionType.SHORT_ANSWER,
+                "full_score": "100",
             },
         )
 

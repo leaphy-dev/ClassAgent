@@ -1,25 +1,22 @@
 from .classes import (
+    AssignmentListView,
     ClassroomAssignmentAIGenerateView,
     ClassroomAssignmentCreateView,
+    ClassroomAssignmentDeleteView,
     ClassroomAssignmentDetailView,
-    ClassroomAssignmentsView,
     ClassroomAssignmentUpdateView,
+    ClassroomAssignmentsView,
     ClassroomCreateView,
+    ClassroomDetailView,
     ClassroomListView,
     ClassroomMembersView,
+    ClassroomSubmissionAIGradeView,
     ClassroomSubmissionDetailView,
-    ClassroomUpdateView,
 )
 from .dashboard import DashboardView
 from .index import HomeView
 from .profile import ProfileView, UpdateDisplayNameView
 from .settings import SettingsExportView, SettingsImportView, SettingsView
-from .student import (
-    StudentAssignmentDetailView,
-    StudentAssignmentListView,
-    StudentClassDetailView,
-    StudentClassListView,
-)
 from .users import (
     UserCreateView,
     UserDeleteView,
@@ -37,18 +34,17 @@ __all__ = [
     "SettingsImportView",
     "ClassroomListView",
     "ClassroomCreateView",
-    "ClassroomUpdateView",
+    "ClassroomDetailView",
     "ClassroomMembersView",
     "ClassroomAssignmentsView",
     "ClassroomAssignmentCreateView",
     "ClassroomAssignmentAIGenerateView",
-    "ClassroomAssignmentDetailView",
     "ClassroomAssignmentUpdateView",
+    "ClassroomAssignmentDetailView",
+    "ClassroomAssignmentDeleteView",
     "ClassroomSubmissionDetailView",
-    "StudentClassListView",
-    "StudentClassDetailView",
-    "StudentAssignmentListView",
-    "StudentAssignmentDetailView",
+    "ClassroomSubmissionAIGradeView",
+    "AssignmentListView",
     "UserListView",
     "UserCreateView",
     "UserUpdateView",

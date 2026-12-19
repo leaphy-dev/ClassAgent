@@ -3,6 +3,10 @@
    Extends the ak-ui tokens already loaded from home.css.
    -------------------------------------------------------------------------- */
 
+[hidden] {
+    display: none !important;
+}
+
 .sr-only {
     position: absolute;
     width: 1px;
@@ -427,6 +431,116 @@
 
 .ai-generate__error {
     margin: 0;
+}
+
+.ai-confirm {
+    position: fixed;
+    inset: 0;
+    z-index: 100;
+    display: grid;
+    place-items: center;
+    padding: var(--ak-space-4);
+}
+
+.ai-confirm[hidden] {
+    display: none;
+}
+
+.ai-confirm__backdrop {
+    position: absolute;
+    inset: 0;
+    background: rgba(5, 7, 9, .72);
+    backdrop-filter: blur(2px);
+}
+
+.ai-confirm__dialog {
+    position: relative;
+    width: min(28rem, 100%);
+    box-shadow: var(--ak-shadow-panel);
+}
+
+.ai-confirm__dialog:focus {
+    outline: none;
+}
+
+.ai-confirm__dialog p {
+    margin: 0;
+    color: var(--ak-text-secondary);
+    font-size: .9rem;
+}
+
+.ai-confirm__preview {
+    display: grid;
+    gap: var(--ak-space-2);
+    margin-bottom: var(--ak-space-4);
+    padding: var(--ak-space-3);
+    border: 1px solid var(--ak-line);
+    background: rgba(15, 17, 19, .55);
+}
+
+.ai-confirm__preview .field__label {
+    margin-top: var(--ak-space-2);
+}
+
+.ai-confirm__preview .field__label:first-child {
+    margin-top: 0;
+}
+
+.ai-confirm__score {
+    color: var(--ak-text-primary) !important;
+    font-size: 1.05rem !important;
+    font-weight: 600;
+}
+
+.ai-confirm__content {
+    max-height: 14rem;
+    overflow-y: auto;
+    color: var(--ak-text-primary);
+    font-size: .9rem;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+.ai-suggestion {
+    display: grid;
+    gap: var(--ak-space-2);
+    margin-top: var(--ak-space-2);
+    padding: var(--ak-space-3);
+    border: 1px solid var(--ak-line);
+    background: rgba(15, 17, 19, .55);
+}
+
+.ai-suggestion__item {
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: var(--ak-space-2);
+}
+
+.ai-suggestion__label {
+    color: var(--ak-text-secondary);
+    font-size: .72rem;
+    letter-spacing: .06em;
+}
+
+.ai-suggestion__value {
+    color: var(--ak-text-primary);
+    font-size: .95rem;
+    font-weight: 600;
+}
+
+.ai-suggestion__feedback {
+    margin: 0;
+    color: var(--ak-text-primary);
+    font-size: .9rem;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+.ai-suggestion__actions {
+    display: flex;
+    justify-content: flex-start;
+    margin-top: var(--ak-space-1);
 }
 
 /* ---------- Pagination ---------- */

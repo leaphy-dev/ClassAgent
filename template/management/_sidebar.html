@@ -3,17 +3,17 @@
         {% if student_class_nav %}
             <p class="dash__side-title">导航</p>
             <nav class="dash__nav">
-                {% if student_class_tab == 'assignments' %}
-                    <a class="dash__link" href="{% url 'core:student_assignments' %}?class={{ classroom.serial }}">返回上级</a>
+                {% if student_assignment_detail %}
+                    <a class="dash__link" href="{% url 'core:class_assignments' classroom.serial %}">返回上级</a>
                 {% else %}
-                    <a class="dash__link" href="{% url 'core:student_classes' %}">返回上级</a>
+                    <a class="dash__link" href="{% url 'core:classes' %}">返回上级</a>
                 {% endif %}
             </nav>
 
             <p class="dash__side-title dash__side-title--gap">班级</p>
             <nav class="dash__nav">
-                <a class="dash__link{% if student_class_tab == 'basics' %} is-active{% endif %}" href="{% url 'core:student_class_detail' classroom.serial %}">班级基本信息</a>
-                <a class="dash__link{% if student_class_tab == 'assignments' %} is-active{% endif %}" href="{% url 'core:student_assignments' %}?class={{ classroom.serial }}">作业列表</a>
+                <a class="dash__link{% if student_class_tab == 'basics' %} is-active{% endif %}" href="{% url 'core:class_detail' classroom.serial %}">班级基本信息</a>
+                <a class="dash__link{% if student_class_tab == 'assignments' %} is-active{% endif %}" href="{% url 'core:class_assignments' classroom.serial %}">作业列表</a>
             </nav>
         {% else %}
             <p class="dash__side-title">导航</p>
@@ -23,8 +23,8 @@
 
             <p class="dash__side-title dash__side-title--gap">学习</p>
             <nav class="dash__nav">
-                <a class="dash__link{% if active_nav == 'student_classes' %} is-active{% endif %}" href="{% url 'core:student_classes' %}">班级列表</a>
-                <a class="dash__link{% if active_nav == 'student_assignments' %} is-active{% endif %}" href="{% url 'core:student_assignments' %}">作业列表</a>
+                <a class="dash__link{% if active_nav == 'classes' %} is-active{% endif %}" href="{% url 'core:classes' %}">班级列表</a>
+                <a class="dash__link{% if active_nav == 'assignments' %} is-active{% endif %}" href="{% url 'core:assignments' %}">作业列表</a>
             </nav>
         {% endif %}
     {% elif class_nav %}
@@ -41,7 +41,7 @@
 
         <p class="dash__side-title dash__side-title--gap">管理</p>
         <nav class="dash__nav">
-            <a class="dash__link{% if class_nav_active == 'basics' %} is-active{% endif %}" href="{% url 'core:class_edit' classroom.serial %}">班级基本信息</a>
+            <a class="dash__link{% if class_nav_active == 'basics' %} is-active{% endif %}" href="{% url 'core:class_detail' classroom.serial %}">班级基本信息</a>
             <a class="dash__link{% if class_nav_active == 'members' %} is-active{% endif %}" href="{% url 'core:class_members' classroom.serial %}">班级成员</a>
             <a class="dash__link{% if class_nav_active == 'assignments' %} is-active{% endif %}" href="{% url 'core:class_assignments' classroom.serial %}">作业列表</a>
         </nav>

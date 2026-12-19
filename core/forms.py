@@ -59,19 +59,25 @@ class AssignmentForm(StyledFormMixin, forms.ModelForm):
             "content",
             "question_type",
             "allow_edit_after_submit",
+            "full_score",
         )
         labels = {
             "title": "作业标题",
             "content": "题目内容",
             "question_type": "题型",
             "allow_edit_after_submit": "允许提交后修改",
+            "full_score": "满分",
         }
         help_texts = {
             "allow_edit_after_submit": "勾选后学生可以在提交后、批改前修改答案。",
+            "full_score": "用于 AI 辅助批改时的分数建议范围，必须大于 0。",
         }
         widgets = {
             "title": forms.TextInput(attrs={"placeholder": "例如：第一章课后练习"}),
             "content": forms.Textarea(attrs={"rows": 5}),
+            "full_score": forms.NumberInput(
+                attrs={"step": "0.01", "min": "0.01", "placeholder": "例如：100"}
+            ),
         }
 
     def __init__(self, *args, **kwargs):
@@ -286,7 +292,7 @@ class RuntimeSettingForm(StyledFormMixin, forms.Form):
         ),
     )
     workflow_assignment_grade_api_base = forms.CharField(
-        label="自动批改工作流 API 地址",
+        label="AI 批改工作流 API 地址",
         required=False,
         help_text="留空时使用上方 Chatflow API 地址。",
         widget=forms.TextInput(
@@ -294,10 +300,10 @@ class RuntimeSettingForm(StyledFormMixin, forms.Form):
         ),
     )
     workflow_assignment_grade_api_key = forms.CharField(
-        label="自动批改工作流 API Key",
+        label="AI 批改工作流 API Key",
         required=False,
         strip=False,
-        help_text="为 Dify 自动作业批改预留，留空表示不修改。",
+        help_text="用于 AI 辅助作业批改，留空表示不修改。",
         widget=forms.PasswordInput(
             attrs={"autocomplete": "off", "placeholder": "留空表示不修改"}
         ),
@@ -394,9 +400,25 @@ class GradeSubmissionForm(StyledFormMixin, forms.Form):
         ),
     )
 
-    def __init__(self, *args, **kwargs):
+    def __init__(self, *args, max_score=None, **kwargs):
         super().__init__(*args, **kwargs)
+        self.max_score = max_score
+        if max_score is not None:
+            self.fields["score"].widget.attrs["max"] = str(max_score)
+            self.fields["score"].help_text = f"作业满分：{max_score}"
         self._style_widgets()
+
+    def clean_score(self):
+        score = self.cleaned_data.get("score")
+        if (
+            score is not None
+            and self.max_score is not None
+            and score > self.max_score
+        ):
+            raise ValidationError(
+                f"得分不能超过作业满分（{self.max_score}）。"
+            )
+        return score
 
 
 class ReturnSubmissionForm(StyledFormMixin, forms.Form):

@@ -68,7 +68,11 @@ def _sse(name, data):
     return f"event: {name}\ndata: {json.dumps(data, ensure_ascii=False)}\n\n"
     
 class StreamView(LoginRequiredMixin, View):
-    def _stream(self, request, conversation, assistant, query, client):
+    # 类属性只保存工厂/类型，真正的客户端实例按请求创建在当前视图实例上。
+    client_class = DifyClient
+
+    def _stream(self, request, conversation, assistant, query):
+        client = self.client
         started = time.monotonic()
         dify_user = f"ca-{request.user.pk}" # 使用主键
         buffer = []
@@ -89,6 +93,7 @@ class StreamView(LoginRequiredMixin, View):
             assistant.save()
 
         def generate():
+            nonlocal usage
             try:
                 yield _sse("meta", {
                     "conversation_id": str(conversation.conversation_id),
@@ -129,12 +134,47 @@ class StreamView(LoginRequiredMixin, View):
                                             "latency_ms": assistant.latency_ms})
                         break
 
+                    elif kind == "workflow_finished":
+                        data = event.get("data") or {}
+                        if data.get("status") == "failed" or data.get("error"):
+                            raise DifyError(
+                                "workflow_failed",
+                                str(data.get("error") or "工作流执行失败")[:200],
+                            )
+                        if not buffer and isinstance(data.get("outputs"), dict):
+                            outputs = data["outputs"]
+                            for value in outputs.values():
+                                if isinstance(value, str) and value.strip():
+                                    buffer.append(value)
+                                    yield _sse("delta", {"text": value})
+                                    break
+                        if not state["finished"] and buffer:
+                            finish(Message.Status.DONE)
+                            yield _sse("done", {
+                                "message_id": assistant.message_id,
+                                "latency_ms": assistant.latency_ms,
+                            })
+
                     elif kind == "error":
                         raise DifyError(event.get("code") or "upstream_error",
                                         event.get("message") or "生成失败")
 
                     elif kind == "ping":
                         yield ": ping\n\n"
+
+                if not state["finished"]:
+                    if buffer:
+                        finish(Message.Status.DONE)
+                        yield _sse("done", {
+                            "message_id": assistant.message_id,
+                            "latency_ms": assistant.latency_ms,
+                        })
+                    else:
+                        finish(Message.Status.ERROR, "empty_answer")
+                        yield _sse("error", {
+                            "code": "empty_answer",
+                            "message": "模型没有返回内容",
+                        })
 
             except GeneratorExit:
                 finish(Message.Status.STOPPED)
@@ -188,7 +228,7 @@ class StreamView(LoginRequiredMixin, View):
                 conversation.save(update_fields=["last_message_at"])
 
                 try:
-                    client = DifyClient()
+                    self.client = self.client_class()
                 except DifyError as exc:
                     assistant.status = Message.Status.ERROR
                     assistant.error_code = exc.code
@@ -205,7 +245,7 @@ class StreamView(LoginRequiredMixin, View):
                     )
 
                 query = payload["query"]
-                return self._stream(request, conversation, assistant, query, client)
+                return self._stream(request, conversation, assistant, query)
 
 
         except InvalidPayload as e:

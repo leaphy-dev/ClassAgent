@@ -1,6 +1,8 @@
 import uuid
+from decimal import Decimal
 
 from django.conf import settings
+from django.core.validators import MinValueValidator
 from django.db import models
 
 from user.models.enum import UserRole
@@ -47,6 +49,15 @@ class Assignment(models.Model):
         db_column="allow_edit_after_submit",
         default=True,
         help_text="Whether students may modify an answer after submitting.",
+    )
+    full_score = models.DecimalField(
+        "full score",
+        db_column="full_score",
+        max_digits=5,
+        decimal_places=2,
+        default=Decimal("100.00"),
+        validators=[MinValueValidator(Decimal("0.01"))],
+        help_text="Maximum score used as reference when grading.",
     )
     created_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,

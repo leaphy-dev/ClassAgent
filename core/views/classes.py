@@ -1,9 +1,10 @@
 import json
 import uuid
+from decimal import Decimal, InvalidOperation
 
 from django.contrib import messages
 from django.db import transaction
-from django.db.models import Count, Q
+from django.db.models import Count, Prefetch, Q
 from django.db.models.functions import Concat
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
@@ -22,18 +23,42 @@ from ..forms import (
     GradeSubmissionForm,
     MemberAddForm,
     ReturnSubmissionForm,
+    SubmissionAnswerForm,
 )
-from ..permissions import AdminRequiredMixin, TeacherOrAdminRequiredMixin
+from ..permissions import (
+    AdminRequiredMixin,
+    ClassroomViewerRequiredMixin,
+    TeacherOrAdminRequiredMixin,
+)
 from .mixins import ManagementContextMixin
 from .utils import ROLE_LABEL
 
 
-class ClassroomListView(TeacherOrAdminRequiredMixin, ManagementContextMixin, ListView):
+class ClassroomListView(ClassroomViewerRequiredMixin, ManagementContextMixin, ListView):
     model = Classroom
     template_name = "management/classes.html"
     context_object_name = "classes"
     paginate_by = 20
     active_nav = "classes"
+
+    def get(self, request, *args, **kwargs):
+        if request.user.is_student:
+            classes = (
+                Classroom.objects
+                .visible_to(request.user)
+                .prefetch_related("teachings__teacher")
+                .annotate(assignment_count=Count("assignments", distinct=True))
+                .order_by("-created_at")
+            )
+            context = {
+                "classes": classes,
+                "page_title": "班级列表 · ClassAgent",
+                "audience": "student",
+                "role_label": ROLE_LABEL["student"],
+                "active_nav": "classes",
+            }
+            return render(request, "management/student_classes.html", context)
+        return super().get(request, *args, **kwargs)
 
     def get_queryset(self):
         queryset = (
@@ -99,39 +124,82 @@ class ClassroomCreateView(AdminRequiredMixin, ManagementContextMixin, CreateView
         return redirect("core:class_members", serial=classroom.serial)
 
 
-class ClassroomUpdateView(TeacherOrAdminRequiredMixin, ManagementContextMixin, UpdateView):
-    model = Classroom
-    form_class = ClassroomForm
+class ClassroomDetailView(ClassroomViewerRequiredMixin, View):
     template_name = "management/class_form.html"
-    context_object_name = "classroom"
-    slug_field = "serial"
-    slug_url_kwarg = "serial"
-    active_nav = "classes"
 
-    def get_queryset(self):
-        return Classroom.objects.visible_to(self.request.user)
-
-    def get_context_data(self, **kwargs):
-        context = super().get_context_data(**kwargs)
-        context.update(
-            {
-                "page_title": f"班级基本信息 · {self.object.name}",
-                "form_title": "班级基本信息",
-                "form_lede": "维护班级名称、科目与学期。",
-                "cancel_url": reverse("core:classes"),
-                "class_nav": True,
-                "class_nav_active": "basics",
-            }
+    @staticmethod
+    def _get_classroom(request, serial):
+        return get_object_or_404(
+            Classroom.objects.visible_to(request.user),
+            serial=serial,
         )
-        return context
 
-    def get_success_url(self):
-        return reverse("core:classes")
+    def _staff_context(self, request, classroom, form):
+        audience = "admin" if request.user.is_admin else "teacher"
+        return {
+            "classroom": classroom,
+            "form": form,
+            "page_title": f"班级基本信息 · {classroom.name}",
+            "form_title": "班级基本信息",
+            "form_lede": "维护班级名称、科目与学期。",
+            "cancel_url": reverse("core:classes"),
+            "audience": audience,
+            "role_label": ROLE_LABEL[audience],
+            "active_nav": "classes",
+            "class_nav": True,
+            "class_nav_active": "basics",
+        }
 
-    def form_valid(self, form):
-        response = super().form_valid(form)
-        messages.success(self.request, "班级信息已更新。")
-        return response
+    def get(self, request, serial):
+        if request.user.is_student:
+            classroom = get_object_or_404(
+                Classroom.objects
+                .visible_to(request.user)
+                .prefetch_related("teachings__teacher"),
+                serial=serial,
+            )
+            context = {
+                "classroom": classroom,
+                "page_title": f"{classroom.name or '未命名班级'} · 班级详情",
+                "audience": "student",
+                "role_label": ROLE_LABEL["student"],
+                "active_nav": "classes",
+                "student_class_nav": True,
+                "student_class_tab": "basics",
+            }
+            return render(
+                request,
+                "management/student_class_detail.html",
+                context,
+            )
+
+        classroom = self._get_classroom(request, serial)
+        return render(
+            request,
+            self.template_name,
+            self._staff_context(
+                request,
+                classroom,
+                ClassroomForm(instance=classroom),
+            ),
+        )
+
+    def post(self, request, serial):
+        if request.user.is_student:
+            return redirect("core:class_detail", serial=serial)
+
+        classroom = self._get_classroom(request, serial)
+        form = ClassroomForm(request.POST, instance=classroom)
+        if not form.is_valid():
+            return render(
+                request,
+                self.template_name,
+                self._staff_context(request, classroom, form),
+            )
+
+        form.save()
+        messages.success(request, "班级信息已更新。")
+        return redirect("core:classes")
 
 
 class ClassroomMembersView(TeacherOrAdminRequiredMixin, View):
@@ -302,7 +370,7 @@ class ClassroomMembersView(TeacherOrAdminRequiredMixin, View):
             messages.warning(request, "该成员不在班级中。")
 
 
-class ClassroomAssignmentsView(TeacherOrAdminRequiredMixin, View):
+class ClassroomAssignmentsView(ClassroomViewerRequiredMixin, View):
     template_name = "management/class_assignments.html"
 
     @staticmethod
@@ -314,6 +382,34 @@ class ClassroomAssignmentsView(TeacherOrAdminRequiredMixin, View):
 
     def get(self, request, serial):
         classroom = self._get_classroom(request, serial)
+
+        if request.user.is_student:
+            assignments = (
+                Assignment.objects
+                .filter(classroom=classroom)
+                .select_related("classroom", "created_by")
+                .prefetch_related(
+                    Prefetch(
+                        "submissions",
+                        queryset=Submission.objects.filter(student=request.user),
+                        to_attr="my_submissions",
+                    )
+                )
+                .order_by("-created_at")
+            )
+            context = {
+                "classroom": classroom,
+                "selected_class": classroom,
+                "assignments": assignments,
+                "page_title": f"作业列表 · {classroom.name}",
+                "audience": "student",
+                "role_label": ROLE_LABEL["student"],
+                "active_nav": "classes",
+                "student_class_nav": True,
+                "student_class_tab": "assignments",
+            }
+            return render(request, "management/student_assignments.html", context)
+
         assignments = (
             Assignment.objects
             .filter(classroom=classroom)
@@ -459,8 +555,8 @@ class ClassroomAssignmentUpdateView(TeacherOrAdminRequiredMixin, View):
         )
 
 
-class ClassroomAssignmentDetailView(TeacherOrAdminRequiredMixin, View):
-    template_name = "management/class_assignment_detail.html"
+class ClassroomAssignmentDeleteView(TeacherOrAdminRequiredMixin, View):
+    template_name = "management/class_assignment_delete.html"
 
     @staticmethod
     def _get_classroom_and_assignment(request, serial, assignment_serial):
@@ -474,6 +570,103 @@ class ClassroomAssignmentDetailView(TeacherOrAdminRequiredMixin, View):
             classroom=classroom,
         )
         return classroom, assignment
+
+    def _context(self, request, classroom, assignment):
+        audience = "admin" if request.user.is_admin else "teacher"
+        return {
+            "classroom": classroom,
+            "assignment": assignment,
+            "submission_count": assignment.submissions.count(),
+            "page_title": f"删除作业 · {assignment.title}",
+            "audience": audience,
+            "role_label": ROLE_LABEL[audience],
+            "active_nav": "classes",
+            "class_nav": True,
+            "class_nav_active": "assignments",
+            "class_nav_back": "assignments",
+        }
+
+    def get(self, request, serial, assignment_serial):
+        classroom, assignment = self._get_classroom_and_assignment(
+            request,
+            serial,
+            assignment_serial,
+        )
+        return render(
+            request,
+            self.template_name,
+            self._context(request, classroom, assignment),
+        )
+
+    def post(self, request, serial, assignment_serial):
+        classroom, assignment = self._get_classroom_and_assignment(
+            request,
+            serial,
+            assignment_serial,
+        )
+        if request.POST.get("confirm") != "yes":
+            messages.error(request, "请勾选确认删除。")
+            return redirect(
+                "core:class_assignment_delete",
+                serial=classroom.serial,
+                assignment_serial=assignment.serial,
+            )
+
+        title = assignment.title
+        assignment.delete()
+        messages.success(request, f"作业「{title}」已删除。")
+        return redirect("core:class_assignments", serial=classroom.serial)
+
+
+class ClassroomAssignmentDetailView(ClassroomViewerRequiredMixin, View):
+    template_name = "management/class_assignment_detail.html"
+    student_template_name = "management/student_assignment_detail.html"
+
+    @staticmethod
+    def _get_classroom_and_assignment(request, serial, assignment_serial):
+        classroom = get_object_or_404(
+            Classroom.objects.visible_to(request.user),
+            serial=serial,
+        )
+        assignment = get_object_or_404(
+            Assignment.objects.select_related("created_by"),
+            serial=assignment_serial,
+            classroom=classroom,
+        )
+        return classroom, assignment
+
+    def _student_context(self, request, classroom, assignment, submission, form):
+        can_answer = (
+            submission is None
+            or submission.returned_at is not None
+            or (
+                submission.graded_at is None
+                and assignment.allow_edit_after_submit
+            )
+        )
+        return {
+            "assignment": assignment,
+            "classroom": classroom,
+            "submission": submission,
+            "form": form,
+            "can_answer": can_answer,
+            "page_title": f"{assignment.title} · 完成作业",
+            "audience": "student",
+            "role_label": ROLE_LABEL["student"],
+            "active_nav": "classes",
+            "student_class_nav": True,
+            "student_class_tab": "assignments",
+            "student_assignment_detail": True,
+        }
+
+    @staticmethod
+    def _get_student_submission(request, assignment):
+        return (
+            Submission.objects
+            .filter(assignment=assignment, student=request.user)
+            .select_related("graded_by", "returned_by")
+            .first()
+        )
 
     def _context(self, request, classroom, assignment):
         q = (request.GET.get("q") or "").strip()
@@ -536,11 +729,133 @@ class ClassroomAssignmentDetailView(TeacherOrAdminRequiredMixin, View):
             serial,
             assignment_serial,
         )
+        if request.user.is_student:
+            submission = self._get_student_submission(request, assignment)
+            form = SubmissionAnswerForm(
+                initial={"answer": submission.answer if submission else ""}
+            )
+            return render(
+                request,
+                self.student_template_name,
+                self._student_context(
+                    request,
+                    classroom,
+                    assignment,
+                    submission,
+                    form,
+                ),
+            )
         return render(
             request,
             self.template_name,
             self._context(request, classroom, assignment),
         )
+
+    def post(self, request, serial, assignment_serial):
+        classroom, assignment = self._get_classroom_and_assignment(
+            request,
+            serial,
+            assignment_serial,
+        )
+        if not request.user.is_student:
+            return redirect(
+                "core:class_assignment_detail",
+                serial=classroom.serial,
+                assignment_serial=assignment.serial,
+            )
+
+        submission = self._get_student_submission(request, assignment)
+        if submission is not None:
+            if submission.graded_at is not None:
+                messages.error(request, "作业已批改，不能修改答案。")
+                return redirect(
+                    "core:class_assignment_detail",
+                    serial=classroom.serial,
+                    assignment_serial=assignment.serial,
+                )
+            if (
+                submission.returned_at is None
+                and not assignment.allow_edit_after_submit
+            ):
+                messages.error(request, "该作业不允许提交后修改答案。")
+                return redirect(
+                    "core:class_assignment_detail",
+                    serial=classroom.serial,
+                    assignment_serial=assignment.serial,
+                )
+
+        form = SubmissionAnswerForm(request.POST)
+        if not form.is_valid():
+            return render(
+                request,
+                self.student_template_name,
+                self._student_context(
+                    request,
+                    classroom,
+                    assignment,
+                    submission,
+                    form,
+                ),
+            )
+
+        submission, created = Submission.objects.update_or_create(
+            assignment=assignment,
+            student=request.user,
+            defaults={
+                "answer": form.cleaned_data["answer"].strip(),
+                "returned_at": None,
+                "returned_by": None,
+                "return_reason": "",
+            },
+        )
+        if created:
+            messages.success(request, "作业已提交。")
+        else:
+            messages.success(request, "答案已更新。")
+        return redirect(
+            "core:class_assignment_detail",
+            serial=classroom.serial,
+            assignment_serial=assignment.serial,
+        )
+
+
+class AssignmentListView(ClassroomViewerRequiredMixin, View):
+    template_name = "management/student_assignments.html"
+
+    def get(self, request):
+        if request.user.is_student:
+            assignments = (
+                Assignment.objects
+                .filter(classroom__enrollments__student=request.user)
+                .select_related("classroom", "created_by")
+                .prefetch_related(
+                    Prefetch(
+                        "submissions",
+                        queryset=Submission.objects.filter(student=request.user),
+                        to_attr="my_submissions",
+                    )
+                )
+                .order_by("-created_at")
+            )
+            audience = "student"
+        else:
+            assignments = (
+                Assignment.objects
+                .filter(classroom__in=Classroom.objects.visible_to(request.user))
+                .select_related("classroom", "created_by")
+                .annotate(submission_count=Count("submissions", distinct=True))
+                .order_by("-created_at")
+            )
+            audience = "admin" if request.user.is_admin else "teacher"
+        context = {
+            "assignments": assignments,
+            "selected_class": None,
+            "page_title": "作业列表 · ClassAgent",
+            "audience": audience,
+            "role_label": ROLE_LABEL[audience],
+            "active_nav": "assignments",
+        }
+        return render(request, self.template_name, context)
 
 
 class ClassroomSubmissionDetailView(TeacherOrAdminRequiredMixin, View):
@@ -592,7 +907,8 @@ class ClassroomSubmissionDetailView(TeacherOrAdminRequiredMixin, View):
             initial={
                 "score": submission.score,
                 "feedback": submission.feedback,
-            }
+            },
+            max_score=assignment.full_score,
         )
         return render(
             request,
@@ -615,7 +931,8 @@ class ClassroomSubmissionDetailView(TeacherOrAdminRequiredMixin, View):
                     initial={
                         "score": submission.score,
                         "feedback": submission.feedback,
-                    }
+                    },
+                    max_score=assignment.full_score,
                 )
                 return render(
                     request,
@@ -656,7 +973,10 @@ class ClassroomSubmissionDetailView(TeacherOrAdminRequiredMixin, View):
                 assignment_serial=assignment.serial,
             )
 
-        form = GradeSubmissionForm(request.POST)
+        form = GradeSubmissionForm(
+            request.POST,
+            max_score=assignment.full_score,
+        )
 
         if not form.is_valid():
             return render(
@@ -727,7 +1047,13 @@ class ClassroomAssignmentAIGenerateView(TeacherOrAdminRequiredMixin, View):
         if len(requirement) > 500:
             return self._error("出题要求最多 500 字。", 400)
 
+        title = str(payload.get("title") or "").strip()
+        if len(title) > 128:
+            return self._error("作业标题最多 128 字。", 400)
+
+        # AI作业生成请求体
         inputs = {
+            "title": title,
             "subject": classroom.subject or "",
             "term": classroom.term or "",
             "class_name": classroom.name or "",
@@ -750,14 +1076,104 @@ class ClassroomAssignmentAIGenerateView(TeacherOrAdminRequiredMixin, View):
         except Exception:
             return self._error("AI 出题失败，请稍后重试。", 502)
 
-        title = str(outputs.get("title") or "").strip()
         content = str(outputs.get("content") or "").strip()
         if not content:
             return self._error("工作流未返回题目内容。", 502)
-        if not title:
-            title = f"{classroom.subject or classroom.name or '班级'} 作业"
 
         return JsonResponse(
-            {"title": title[:128], "content": content},
+            {"content": content},
+            json_dumps_params={"ensure_ascii": False},
+        )
+
+
+class ClassroomSubmissionAIGradeView(TeacherOrAdminRequiredMixin, View):
+    @staticmethod
+    def _error(detail, status):
+        return JsonResponse(
+            {"detail": detail},
+            status=status,
+            json_dumps_params={"ensure_ascii": False},
+        )
+
+    def post(self, request, serial, assignment_serial, submission_serial):
+        classroom, assignment, submission = (
+            ClassroomSubmissionDetailView._get_objects(
+                request,
+                serial,
+                assignment_serial,
+                submission_serial,
+            )
+        )
+
+        if not request.content_type or not request.content_type.startswith(
+            "application/json"
+        ):
+            return self._error("请求必须是 JSON。", 400)
+
+        try:
+            payload = json.loads(request.body.decode("utf-8") or "{}")
+        except (UnicodeDecodeError, json.JSONDecodeError):
+            return self._error("请求体不是有效的 JSON。", 400)
+
+        if not isinstance(payload, dict):
+            return self._error("请求体格式无效。", 400)
+
+        requirement = str(payload.get("requirement") or "").strip()
+        if len(requirement) > 500:
+            return self._error("批改要求最多 500 字。", 400)
+
+        student_name = (
+            submission.student.display_name()
+            or submission.student.user_id
+        )
+        inputs = {
+            "title": assignment.title or "",
+            "content": assignment.content or "",
+            "subject": classroom.subject or "",
+            "term": classroom.term or "",
+            "class_name": classroom.name or "",
+            "question_type": assignment.get_question_type_display(),
+            "student": student_name,
+            "student_id": submission.student.user_id or "",
+            "answer": submission.answer or "",
+            "full_score": str(assignment.full_score),
+            "requirement": requirement,
+        }
+
+        try:
+            client = DifyClient.for_workflow("assignment_grade")
+            outputs = client.run_workflow(
+                inputs=inputs,
+                user=f"ca-{request.user.pk}",
+            )
+        except DifyError as exc:
+            if exc.code == "disabled":
+                return self._error("智能体已关闭，请联系管理员。", 503)
+            if exc.code == "not_configured":
+                return self._error("AI 批改工作流尚未配置，请联系管理员。", 503)
+            return self._error(f"AI 批改失败：{exc}", 502)
+        except Exception:
+            return self._error("AI 批改失败，请稍后重试。", 502)
+
+        raw_score = str(outputs.get("score") or "").strip()
+        try:
+            score = Decimal(raw_score)
+        except (InvalidOperation, ValueError, TypeError):
+            return self._error("工作流未返回有效的批改得分。", 502)
+        if (
+            not score.is_finite()
+            or score < 0
+            or score > Decimal("999.99")
+        ):
+            return self._error("工作流返回的批改得分超出范围。", 502)
+        if score > assignment.full_score:
+            return self._error("工作流返回的批改得分超过作业满分。", 502)
+
+        feedback = str(outputs.get("feedback") or "").strip()
+        return JsonResponse(
+            {
+                "score": str(score.quantize(Decimal("0.01"))),
+                "feedback": feedback,
+            },
             json_dumps_params={"ensure_ascii": False},
         )
