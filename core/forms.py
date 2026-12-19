@@ -363,10 +363,32 @@ class RuntimeSettingForm(StyledFormMixin, forms.Form):
         help_text="例如：ClassAgent <noreply@example.com>",
         widget=forms.TextInput(attrs={"placeholder": "noreply@example.com"}),
     )
+    site_base_url = forms.CharField(
+        label="部署地址",
+        required=False,
+        help_text="用于生成邮件跳转链接，留空时使用当前请求地址。",
+        widget=forms.TextInput(
+            attrs={
+                "placeholder": "例如：https://classagent.kei.ink:9443",
+                "inputmode": "url",
+            }
+        ),
+    )
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self._style_widgets()
+
+    def clean_site_base_url(self):
+        value = (self.cleaned_data.get("site_base_url") or "").strip()
+        value = value.rstrip("/")
+        if value and not (
+            value.startswith("http://") or value.startswith("https://")
+        ):
+            raise ValidationError(
+                "部署地址必须以 http:// 或 https:// 开头。"
+            )
+        return value
 
     def clean_email_port(self):
         port = (self.cleaned_data.get("email_port") or "").strip()

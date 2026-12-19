@@ -46,6 +46,15 @@
             </div>
         </section>
 
+        <section class="form-section" aria-labelledby="settings-site-title">
+            <div class="form-section__head">
+                <h3 id="settings-site-title">部署地址</h3>
+            </div>
+            <div class="form-stack">
+                {% include "management/_field.html" with field=form.site_base_url %}
+            </div>
+        </section>
+
         <section class="form-section" aria-labelledby="settings-assistant-title">
             <div class="form-section__head">
                 <h3 id="settings-assistant-title">助手</h3>

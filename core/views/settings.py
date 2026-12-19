@@ -36,6 +36,7 @@ class SettingsView(AdminRequiredMixin, View):
             "email_username": RuntimeSettingService().get("email.username"),
             "email_use_tls": RuntimeSettingService().get("email.use_tls"),
             "email_from_email": RuntimeSettingService().get("email.from_email"),
+            "site_base_url": RuntimeSettingService().get("site.base_url"),
         }
 
     @staticmethod
@@ -196,6 +197,11 @@ class SettingsView(AdminRequiredMixin, View):
         RuntimeSettingService().set(
             "email.from_email",
             data["email_from_email"],
+            actor=request.user,
+        )
+        RuntimeSettingService().set(
+            "site.base_url",
+            data["site_base_url"],
             actor=request.user,
         )
 

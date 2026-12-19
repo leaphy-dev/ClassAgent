@@ -19,6 +19,7 @@ GROUP_LABELS = {
     "dify": "Dify 接入",
     "assistant": "助手",
     "email": "邮箱服务器",
+    "site": "部署地址",
 }
 
 DIFY_CHATFLOW = {
@@ -160,5 +161,13 @@ SETTINGS = {
         kind="text",
         default="",
         help_text="例如：ClassAgent <noreply@example.com>",
+    ),
+    "site.base_url": SettingDefinition(
+        key="site.base_url",
+        group="site",
+        label="部署地址",
+        kind="text",
+        default="",
+        help_text="用于生成邮件跳转链接，留空时使用当前请求地址。",
     ),
 }

@@ -840,6 +840,65 @@ class ManagementPageTests(TestCase):
         self.assertEqual(response.status_code, 302)
         send_html.assert_not_called()
 
+    def test_site_base_url_is_used_for_notification_links(self):
+        from django.test import RequestFactory
+
+        from core.notifications import AssignmentNotificationService
+
+        path = reverse(
+            "core:class_assignment_detail",
+            kwargs={
+                "serial": uuid.uuid4(),
+                "assignment_serial": uuid.uuid4(),
+            },
+        )
+        request = RequestFactory().get("/")
+
+        RuntimeSettingService().set("site.base_url", "")
+        self.assertEqual(
+            AssignmentNotificationService.build_action_url(request, path),
+            f"http://testserver{path}",
+        )
+
+        RuntimeSettingService().set(
+            "site.base_url",
+            "https://classagent.example.com/",
+        )
+        self.assertEqual(
+            AssignmentNotificationService.build_action_url(request, path),
+            f"https://classagent.example.com{path}",
+        )
+
+    def test_site_base_url_setting_saved_and_validated(self):
+        self.client.force_login(self.admin)
+        payload = {
+            "enabled": "on",
+            "chatflow_api_base": "",
+            "chatflow_api_key": "",
+            "welcome_text": "",
+            "site_base_url": " https://classagent.example.com/ ",
+        }
+
+        response = self.client.post(reverse("core:settings"), payload)
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(
+            RuntimeSettingService().get("site.base_url"),
+            "https://classagent.example.com",
+        )
+
+        response = self.client.post(
+            reverse("core:settings"),
+            {
+                **payload,
+                "site_base_url": "classagent.example.com",
+            },
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(
+            response,
+            "部署地址必须以 http:// 或 https:// 开头。",
+        )
+
     def test_grading_and_returning_notify_student(self):
         from unittest.mock import patch
 

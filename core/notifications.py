@@ -3,13 +3,22 @@ from decimal import Decimal, InvalidOperation
 
 from classroom.models import Enrollment
 
-from .services import EmailService
+from .services import EmailService, RuntimeSettingService
 
 logger = logging.getLogger(__name__)
 
 
 class AssignmentNotificationService:
     """Send assignment-related email notifications to students."""
+
+    @staticmethod
+    def build_action_url(request, path):
+        base_url = str(
+            RuntimeSettingService().get("site.base_url") or ""
+        ).strip().rstrip("/")
+        if base_url:
+            return f"{base_url}{path}"
+        return request.build_absolute_uri(path)
 
     @staticmethod
     def _student_name(user):

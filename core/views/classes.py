@@ -480,7 +480,8 @@ class ClassroomAssignmentCreateView(TeacherOrAdminRequiredMixin, View):
         assignment.created_by = request.user
         assignment.save()
 
-        assignment_url = request.build_absolute_uri(
+        assignment_url = AssignmentNotificationService.build_action_url(
+            request,
             reverse(
                 "core:class_assignment_detail",
                 kwargs={
@@ -981,14 +982,15 @@ class ClassroomSubmissionDetailView(TeacherOrAdminRequiredMixin, View):
                     "updated_at",
                 ]
             )
-            assignment_url = request.build_absolute_uri(
+            assignment_url = AssignmentNotificationService.build_action_url(
+                request,
                 reverse(
                     "core:class_assignment_detail",
                     kwargs={
                         "serial": classroom.serial,
                         "assignment_serial": assignment.serial,
                     },
-                )
+                ),
             )
             AssignmentNotificationService.notify_submission_returned(
                 assignment,
@@ -1035,7 +1037,8 @@ class ClassroomSubmissionDetailView(TeacherOrAdminRequiredMixin, View):
             ]
         )
 
-        assignment_url = request.build_absolute_uri(
+        assignment_url = AssignmentNotificationService.build_action_url(
+            request,
             reverse(
                 "core:class_assignment_detail",
                 kwargs={
