@@ -5,9 +5,8 @@
 
 {% block management_content %}
 <section class="hero">
-    <p class="meta">CLASS · {{ classroom.serial }}</p>
     <h1>班级成员</h1>
-    <p class="lede">{{ classroom.name|default:"未命名班级" }} · {{ classroom.subject|default:"未设置科目" }} · {{ classroom.term|default:"未设置学期" }} · 管理任课教师与学生名单。</p>
+    <p class="lede">{{ classroom.name|default:"未命名班级" }} · {{ classroom.subject|default:"未设置科目" }} · {{ classroom.term|default:"未设置学期" }}</p>
 </section>
 
 <div class="member-grid">

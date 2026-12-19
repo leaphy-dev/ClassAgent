@@ -9,9 +9,7 @@
 
 {% block content %}
 <section class="hero">
-    <p class="meta">ACCOUNT · PROFILE</p>
     <h1>账号设置</h1>
-    <p class="lede">管理你的显示名称、邮箱和登录密码。角色和启用状态由管理员维护。</p>
 </section>
 
 <section class="panel form-panel">
@@ -76,6 +74,15 @@
             </div>
         </section>
 
+        <section class="form-section" aria-labelledby="profile-notifications-title">
+            <div class="form-section__head">
+                <h3 id="profile-notifications-title">通知设置</h3>
+            </div>
+            <div class="form-stack">
+                {% include "management/_field.html" with field=form.email_notifications_enabled %}
+            </div>
+        </section>
+
         <section class="form-section" aria-labelledby="profile-password-title">
             <div class="form-section__head">
                 <h3 id="profile-password-title">修改密码</h3>
@@ -99,7 +106,6 @@
         <h2>退出登录</h2>
     </div>
     <div class="panel__body profile-logout__body">
-        <p class="muted">退出后需要重新验证身份。</p>
         <a class="btn btn--ghost btn--danger" href="{% url 'logout' %}">退出登录</a>
     </div>
 </section>

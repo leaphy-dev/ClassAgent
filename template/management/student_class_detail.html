@@ -4,9 +4,7 @@
 
 {% block management_content %}
 <section class="hero">
-    <p class="meta">STUDENT · CLASS · {{ classroom.serial }}</p>
     <h1>{{ classroom.name|default:"未命名班级" }}</h1>
-    <p class="lede">{{ classroom.subject|default:"未设置科目" }} · {{ classroom.term|default:"未设置学期" }} · 查看班级基本信息。</p>
 </section>
 
 <section class="panel" aria-labelledby="class-info-title">

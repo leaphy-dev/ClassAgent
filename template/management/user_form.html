@@ -4,15 +4,7 @@
 
 {% block management_content %}
 <section class="hero">
-    <p class="meta">ADMIN · USERS</p>
     <h1>{{ form_title }}</h1>
-    <p class="lede">
-        {% if is_create %}
-            创建一个新的教师、学生或管理员账号。
-        {% else %}
-            修改账号资料、角色、启用状态，或重置密码。
-        {% endif %}
-    </p>
 </section>
 
 <section class="panel form-panel">

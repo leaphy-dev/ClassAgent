@@ -709,6 +709,261 @@ class ManagementPageTests(TestCase):
         self.assertIsNone(submission.score)
         self.assertIsNone(submission.graded_at)
 
+    def test_email_service_configured_check(self):
+        from core.services import EmailService
+
+        RuntimeSettingService().set("email.enabled", True)
+        RuntimeSettingService().set("email.host", "smtp.example.com")
+        RuntimeSettingService().set("email.from_email", "noreply@example.com")
+        self.assertTrue(EmailService.is_configured())
+
+        RuntimeSettingService().set("email.enabled", False)
+        self.assertFalse(EmailService.is_configured())
+
+    def test_student_can_toggle_email_notifications_in_profile(self):
+        self.student.email_notifications_enabled = False
+        self.student.save(update_fields=["email_notifications_enabled"])
+        self.client.force_login(self.student)
+        payload = {
+            "email": "student-mgmt@example.com",
+            "last_name": "",
+            "first_name": "",
+            "new_password1": "",
+            "new_password2": "",
+            "email_notifications_enabled": "on",
+        }
+
+        response = self.client.post(reverse("core:profile"), payload)
+        self.assertEqual(response.status_code, 302)
+        self.student.refresh_from_db()
+        self.assertTrue(self.student.email_notifications_enabled)
+
+        payload.pop("email_notifications_enabled")
+        response = self.client.post(reverse("core:profile"), payload)
+        self.assertEqual(response.status_code, 302)
+        self.student.refresh_from_db()
+        self.assertFalse(self.student.email_notifications_enabled)
+
+    def test_publishing_assignment_notifies_enabled_students(self):
+        from unittest.mock import patch
+
+        self.client.force_login(self.admin)
+        self.student.email_notifications_enabled = True
+        self.student.save(update_fields=["email_notifications_enabled"])
+        disabled_student = User.objects.create_user(
+            user_id="student-disabled-mail",
+            email="student-disabled-mail@example.com",
+            password="pass12345",
+            role=UserRole.STUDENT,
+            email_notifications_enabled=False,
+        )
+        classroom = Classroom.objects.create(
+            serial=uuid.uuid4(),
+            name="邮件通知班",
+            subject="数学",
+            term="2026-秋",
+            created_by=self.admin,
+        )
+        Enrollment.objects.create(classroom=classroom, student=self.student)
+        Enrollment.objects.create(classroom=classroom, student=disabled_student)
+
+        with (
+            patch(
+                "core.notifications.EmailService.is_configured",
+                return_value=True,
+            ),
+            patch(
+                "core.notifications.EmailService.send_html"
+            ) as send_html,
+        ):
+            response = self.client.post(
+                reverse(
+                    "core:class_assignment_create",
+                    kwargs={"serial": classroom.serial},
+                ),
+                {
+                    "title": "邮件通知作业",
+                    "content": "题目",
+                    "question_type": Assignment.QuestionType.SHORT_ANSWER,
+                    "full_score": "100",
+                },
+            )
+
+        self.assertEqual(response.status_code, 302)
+        send_html.assert_called_once()
+        kwargs = send_html.call_args.kwargs
+        self.assertEqual(kwargs["to_email"], self.student.email)
+        self.assertIn("邮件通知作业", kwargs["subject"])
+        self.assertIn("新作业已布置", kwargs["heading"])
+        self.assertIn("邮件通知班", kwargs["content"])
+        self.assertIn("邮件通知作业", kwargs["content"])
+        self.assertTrue(kwargs["action_url"].startswith("http://testserver"))
+        self.assertIn(str(classroom.serial), kwargs["action_url"])
+
+    def test_publishing_assignment_skips_when_email_not_configured(self):
+        from unittest.mock import patch
+
+        self.client.force_login(self.admin)
+        self.student.email_notifications_enabled = True
+        self.student.save(update_fields=["email_notifications_enabled"])
+        classroom = Classroom.objects.create(
+            serial=uuid.uuid4(),
+            name="未配置邮件班",
+            subject="数学",
+            term="2026-秋",
+            created_by=self.admin,
+        )
+        Enrollment.objects.create(classroom=classroom, student=self.student)
+
+        with (
+            patch(
+                "core.notifications.EmailService.is_configured",
+                return_value=False,
+            ),
+            patch(
+                "core.notifications.EmailService.send_html"
+            ) as send_html,
+        ):
+            response = self.client.post(
+                reverse(
+                    "core:class_assignment_create",
+                    kwargs={"serial": classroom.serial},
+                ),
+                {
+                    "title": "不发送邮件作业",
+                    "content": "题目",
+                    "question_type": Assignment.QuestionType.SHORT_ANSWER,
+                    "full_score": "100",
+                },
+            )
+
+        self.assertEqual(response.status_code, 302)
+        send_html.assert_not_called()
+
+    def test_grading_and_returning_notify_student(self):
+        from unittest.mock import patch
+
+        self.client.force_login(self.admin)
+        self.student.email_notifications_enabled = True
+        self.student.save(update_fields=["email_notifications_enabled"])
+        classroom = Classroom.objects.create(
+            serial=uuid.uuid4(),
+            name="批改通知班",
+            subject="数学",
+            term="2026-秋",
+            created_by=self.admin,
+        )
+        assignment = Assignment.objects.create(
+            classroom=classroom,
+            title="批改通知作业",
+            created_by=self.admin,
+        )
+        submission = Submission.objects.create(
+            assignment=assignment,
+            student=self.student,
+            answer="学生答案",
+        )
+        url = reverse(
+            "core:class_submission_detail",
+            kwargs={
+                "serial": classroom.serial,
+                "assignment_serial": assignment.serial,
+                "submission_serial": submission.serial,
+            },
+        )
+
+        with (
+            patch(
+                "core.notifications.EmailService.is_configured",
+                return_value=True,
+            ),
+            patch(
+                "core.notifications.EmailService.send_html"
+            ) as send_html,
+        ):
+            response = self.client.post(
+                url,
+                {"score": "92.5", "feedback": "步骤清晰"},
+            )
+        self.assertEqual(response.status_code, 302)
+        send_html.assert_called_once()
+        kwargs = send_html.call_args.kwargs
+        self.assertEqual(kwargs["to_email"], self.student.email)
+        self.assertIn("作业已批改", kwargs["subject"])
+        self.assertIn("92.50", kwargs["content"])
+        self.assertIn("步骤清晰", kwargs["content"])
+
+        with (
+            patch(
+                "core.notifications.EmailService.is_configured",
+                return_value=True,
+            ),
+            patch(
+                "core.notifications.EmailService.send_html"
+            ) as send_html,
+        ):
+            response = self.client.post(
+                url,
+                {
+                    "action": "return_submission",
+                    "reason": "请补充步骤",
+                },
+            )
+        self.assertEqual(response.status_code, 302)
+        send_html.assert_called_once()
+        kwargs = send_html.call_args.kwargs
+        self.assertEqual(kwargs["to_email"], self.student.email)
+        self.assertIn("作业被打回", kwargs["subject"])
+        self.assertIn("请补充步骤", kwargs["content"])
+
+    def test_grading_does_not_notify_disabled_student(self):
+        from unittest.mock import patch
+
+        self.client.force_login(self.admin)
+        self.student.email_notifications_enabled = False
+        self.student.save(update_fields=["email_notifications_enabled"])
+        classroom = Classroom.objects.create(
+            serial=uuid.uuid4(),
+            name="不通知班",
+            subject="数学",
+            term="2026-秋",
+            created_by=self.admin,
+        )
+        assignment = Assignment.objects.create(
+            classroom=classroom,
+            title="不通知作业",
+            created_by=self.admin,
+        )
+        submission = Submission.objects.create(
+            assignment=assignment,
+            student=self.student,
+            answer="答案",
+        )
+
+        with (
+            patch(
+                "core.notifications.EmailService.is_configured",
+                return_value=True,
+            ),
+            patch(
+                "core.notifications.EmailService.send_html"
+            ) as send_html,
+        ):
+            response = self.client.post(
+                reverse(
+                    "core:class_submission_detail",
+                    kwargs={
+                        "serial": classroom.serial,
+                        "assignment_serial": assignment.serial,
+                        "submission_serial": submission.serial,
+                    },
+                ),
+                {"score": "90", "feedback": ""},
+            )
+
+        self.assertEqual(response.status_code, 302)
+        send_html.assert_not_called()
+
     def test_ai_generate_assignment_calls_workflow(self):
         import json
         from unittest.mock import patch
@@ -1850,7 +2105,7 @@ class ManagementPageTests(TestCase):
         response = self.client.get(
             reverse("core:class_detail", kwargs={"serial": classroom.serial})
         )
-        self.assertContains(response, "维护班级名称、科目与学期。")
+        self.assertContains(response, "班级名称")
         response = self.client.get(reverse("core:assignments"))
         self.assertContains(response, "全部作业")
         response = self.client.get(

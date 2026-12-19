@@ -25,6 +25,7 @@ from ..forms import (
     ReturnSubmissionForm,
     SubmissionAnswerForm,
 )
+from ..notifications import AssignmentNotificationService
 from ..permissions import (
     AdminRequiredMixin,
     ClassroomViewerRequiredMixin,
@@ -479,6 +480,20 @@ class ClassroomAssignmentCreateView(TeacherOrAdminRequiredMixin, View):
         assignment.created_by = request.user
         assignment.save()
 
+        assignment_url = request.build_absolute_uri(
+            reverse(
+                "core:class_assignment_detail",
+                kwargs={
+                    "serial": classroom.serial,
+                    "assignment_serial": assignment.serial,
+                },
+            )
+        )
+        AssignmentNotificationService.notify_assignment_published(
+            assignment,
+            assignment_url,
+        )
+
         messages.success(request, f"作业「{assignment.title}」已布置。")
         return redirect("core:class_assignments", serial=classroom.serial)
 
@@ -868,7 +883,7 @@ class ClassroomSubmissionDetailView(TeacherOrAdminRequiredMixin, View):
             serial=serial,
         )
         assignment = get_object_or_404(
-            Assignment.objects.select_related("created_by"),
+            Assignment.objects.select_related("created_by", "classroom"),
             serial=assignment_serial,
             classroom=classroom,
         )
@@ -966,6 +981,21 @@ class ClassroomSubmissionDetailView(TeacherOrAdminRequiredMixin, View):
                     "updated_at",
                 ]
             )
+            assignment_url = request.build_absolute_uri(
+                reverse(
+                    "core:class_assignment_detail",
+                    kwargs={
+                        "serial": classroom.serial,
+                        "assignment_serial": assignment.serial,
+                    },
+                )
+            )
+            AssignmentNotificationService.notify_submission_returned(
+                assignment,
+                submission,
+                assignment_url,
+            )
+
             messages.success(request, "作业已打回，学生可重新提交。")
             return redirect(
                 "core:class_assignment_detail",
@@ -1003,6 +1033,21 @@ class ClassroomSubmissionDetailView(TeacherOrAdminRequiredMixin, View):
                 "return_reason",
                 "updated_at",
             ]
+        )
+
+        assignment_url = request.build_absolute_uri(
+            reverse(
+                "core:class_assignment_detail",
+                kwargs={
+                    "serial": classroom.serial,
+                    "assignment_serial": assignment.serial,
+                },
+            )
+        )
+        AssignmentNotificationService.notify_submission_graded(
+            assignment,
+            submission,
+            assignment_url,
         )
 
         messages.success(request, "批改结果已保存。")

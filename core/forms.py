@@ -232,11 +232,17 @@ class ProfileForm(StyledFormMixin, forms.ModelForm):
 
     class Meta:
         model = User
-        fields = ("email", "last_name", "first_name")
+        fields = (
+            "email",
+            "last_name",
+            "first_name",
+            "email_notifications_enabled",
+        )
         labels = {
             "email": "邮箱",
             "last_name": "姓氏",
             "first_name": "名字",
+            "email_notifications_enabled": "作业邮件通知",
         }
 
     def __init__(self, *args, **kwargs):

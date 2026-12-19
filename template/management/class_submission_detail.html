@@ -5,7 +5,6 @@
 
 {% block management_content %}
 <section class="hero">
-    <p class="meta">CLASS · {{ classroom.serial }}</p>
     <h1>批改作业</h1>
     <p class="lede">{{ assignment.title }} · {{ submission.student.display_name|default:submission.student.user_id }}</p>
 </section>
@@ -80,7 +79,7 @@
             <div class="field">
                 <label class="field__label" for="ai-grade-requirement">AI 辅助批改</label>
                 <textarea class="input" id="ai-grade-requirement" rows="2" placeholder="可选，例如：重点检查解题步骤"></textarea>
-                <p class="field__hint">调用 Dify 工作流生成得分和评语建议，返回后可点击「填入来自AI的批改」填入表单。</p>
+                <p class="field__hint">生成得分和评语建议，确认后填入表单。</p>
 
                 <div class="ai-generate__actions">
                     <button

@@ -25,11 +25,9 @@ class HomeView(View):
             return render(request, self.template_name, context)
 
         # 已登录：加欢迎语和角色能力卡。
-        name = request.user.display_name()
         context.update(
-            page_title=f"欢迎，{name} · ClassAgent",
-            display_name=name,
-            headline=f"{name}，欢迎回来。",
+            page_title="欢迎回来 · ClassAgent",
+            headline="欢迎回来。",
             lede=WELCOME_LEDE[audience],
             capabilities=CAPABILITIES[audience],
         )

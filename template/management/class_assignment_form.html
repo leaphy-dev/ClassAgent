@@ -5,12 +5,8 @@
 
 {% block management_content %}
 <section class="hero">
-    <p class="meta">CLASS · {{ classroom.serial }}</p>
     <h1>{% if assignment %}编辑作业{% else %}布置作业{% endif %}</h1>
-    <p class="lede">
-        {{ classroom.name|default:"未命名班级" }} ·
-        {% if assignment %}修改作业标题、题目内容和题型。{% else %}填写题目内容，布置一份简答题作业。{% endif %}
-    </p>
+    <p class="lede">{{ classroom.name|default:"未命名班级" }}</p>
 </section>
 
 <section class="panel form-panel" aria-labelledby="assignment-form-title">

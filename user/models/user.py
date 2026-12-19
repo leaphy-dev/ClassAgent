@@ -37,6 +37,12 @@ class User(AbstractUser):
         verbose_name="UserRole"
     )
 
+    email_notifications_enabled = models.BooleanField(
+        "email notifications enabled",
+        db_column="email_notifications_enabled",
+        default=True,
+    )
+
     USERNAME_FIELD = "user_id"
     REQUIRED_FIELDS = ["email"]
 

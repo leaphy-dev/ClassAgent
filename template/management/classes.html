@@ -4,13 +4,7 @@
 
 {% block management_content %}
 <section class="hero">
-    <p class="meta">CLASS MANAGEMENT</p>
     <h1>班级管理</h1>
-    {% if user.is_admin %}
-        <p class="lede">创建教学班，维护科目、学期、任课教师与学生名单。</p>
-    {% else %}
-        <p class="lede">查看并管理你任教的教学班。</p>
-    {% endif %}
 </section>
 
 <div class="toolbar">

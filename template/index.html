@@ -6,7 +6,6 @@
     {% if audience == 'guest' %}
 
         <section class="hero hero--guest">
-            <p class="meta">班级智能协作系统</p>
             <h1>课程、成员与班级事务<br>在这里汇合。</h1>
             <p class="lede">
                 以教学班为单位组织课程、教师与学生，为课程智能体提供统一的数据底座。
@@ -35,9 +34,7 @@
     {% else %}
 
         <section class="hero">
-            <p class="meta">{{ role_label }} · {% now "Y-m-d" %}</p>
             <h1>{{ headline }}</h1>
-            <p class="lede">{{ lede }}</p>
             <a class="btn btn--big" href="{% url 'core:dashboard' %}">进入工作台</a>
         </section>
 

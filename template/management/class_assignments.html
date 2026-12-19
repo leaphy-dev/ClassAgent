@@ -4,9 +4,8 @@
 
 {% block management_content %}
 <section class="hero">
-    <p class="meta">CLASS · {{ classroom.serial }}</p>
     <h1>作业列表</h1>
-    <p class="lede">{{ classroom.name|default:"未命名班级" }} · {{ classroom.subject|default:"未设置科目" }} · 查看和布置简答题作业。</p>
+    <p class="lede">{{ classroom.name|default:"未命名班级" }} · {{ classroom.subject|default:"未设置科目" }}</p>
 
     <div class="toolbar__actions">
         <a class="btn" href="{% url 'core:class_assignment_create' classroom.serial %}">布置作业</a>

@@ -4,17 +4,10 @@
 
 {% block management_content %}
 <section class="hero">
-    <p class="meta">{% if audience == "student" %}STUDENT{% else %}CLASS{% endif %} · ASSIGNMENTS</p>
     <h1>作业列表</h1>
-    <p class="lede">
-        {% if selected_class %}
-            当前班级：{{ selected_class.name|default:"未命名班级" }} · 查看并完成简答题作业。
-        {% elif audience == "student" %}
-            查看你所有班级的作业并完成答题。
-        {% else %}
-            查看各教学班的已布置作业。
-        {% endif %}
-    </p>
+    {% if selected_class %}
+        <p class="lede">当前班级：{{ selected_class.name|default:"未命名班级" }}</p>
+    {% endif %}
 </section>
 
 <section class="panel" aria-labelledby="student-assignments-title">

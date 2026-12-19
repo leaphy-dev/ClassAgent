@@ -89,6 +89,20 @@ class EmailService:
     """Render and send HTML emails from RuntimeSetting."""
 
     @classmethod
+    def is_configured(cls):
+        return bool(
+            RuntimeSettingService().get("email.enabled")
+            and str(
+                RuntimeSettingService().get("email.host") or ""
+            ).strip()
+            and str(
+                RuntimeSettingService().get("email.from_email")
+                or RuntimeSettingService().get("email.username")
+                or ""
+            ).strip()
+        )
+
+    @classmethod
     def _connection(cls):
         host = str(RuntimeSettingService().get("email.host") or "").strip()
         from_email = str(

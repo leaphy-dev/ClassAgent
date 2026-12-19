@@ -24,10 +24,6 @@
             <p class="rail__group">加载中...</p>
         </div>
 
-        <div class="rail__context">
-            <p class="rail__context-title">当前上下文</p>
-            <p class="rail__context-text">Role: {{ user.get_role_display }}</p>
-        </div>
     </aside>
 
     <section class="chat__main">
@@ -42,14 +38,12 @@
             <div class="chat__ident">
                 <span class="chat__dot" aria-hidden="true"></span>
                 <div class="chat__titles">
-                    <h1 class="chat__title" data-title>课程与考核方式</h1>
-                    <p class="chat__sub">ClassAgent 智能体 · 在线</p>
+                    <h1 class="chat__title" data-title>新对话</h1>
                 </div>
             </div>
 
             <div class="chat__flags">
                 <span class="chat__badge" data-demo-badge hidden>演示模式</span>
-                <span class="role">{{ user.get_role_display }}</span>
             </div>
         </header>
 
