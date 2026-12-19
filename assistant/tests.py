@@ -363,6 +363,8 @@ class ConversationApiTests(TestCase):
         from assistant.views.api import StreamView
         from django.urls import reverse
 
+        captured = {}
+
         class FakeClient:
             def __init__(self):
                 pass
@@ -375,6 +377,8 @@ class ConversationApiTests(TestCase):
                 conversation_id="",
                 inputs=None,
             ):
+                captured["query"] = query
+                captured["inputs"] = inputs
                 yield {
                     "event": "agent_message",
                     "answer": "你好",
@@ -409,6 +413,23 @@ class ConversationApiTests(TestCase):
         self.assertEqual(body.count('"text": "你好"'), 1)
         conversation = Conversation.objects.get(user=self.student)
         self.assertEqual(conversation.dify_conversation_id, "dify-conv-1")
+        self.assertTrue(
+            captured["query"].startswith("[CLASSAGENT_CONTEXT]\n")
+        )
+        self.assertTrue(captured["query"].endswith("\n\n你好"))
+        self.assertIn(
+            "classagent_user_token=",
+            captured["query"],
+        )
+        self.assertIn(
+            "classagent_user_token",
+            captured["inputs"],
+        )
+        user_message = Message.objects.get(
+            conversation=conversation,
+            role=Message.Role.USER,
+        )
+        self.assertEqual(user_message.content, "你好")
         assistant = Message.objects.get(
             conversation=conversation,
             role=Message.Role.ASSISTANT,

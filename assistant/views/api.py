@@ -259,17 +259,22 @@ class StreamView(LoginRequiredMixin, View):
                     )
 
                 query = payload["query"]
+                user_token = UserTokenService.issue(request.user)
                 inputs = {
                     **payload["inputs"],
-                    "classagent_user_token": UserTokenService.issue(
-                        request.user
-                    ),
+                    "classagent_user_token": user_token,
                 }
+                dify_query = (
+                    "[CLASSAGENT_CONTEXT]\n"
+                    f"classagent_user_token={user_token}\n"
+                    "[/CLASSAGENT_CONTEXT]\n\n"
+                    f"{query}"
+                )
                 return self._stream(
                     request,
                     conversation,
                     assistant,
-                    query,
+                    dify_query,
                     inputs,
                 )
 
