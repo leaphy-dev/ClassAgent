@@ -1,0 +1,133 @@
+{% extends "management/base.html" %}
+
+{% block title %}{{ page_title }}{% endblock %}
+
+{% block management_content %}
+<section class="hero">
+    <h1>统计</h1>
+</section>
+
+<section class="stats" aria-label="基础统计">
+    <article class="stat">
+        <span class="stat__label">教学班</span>
+        <strong class="stat__value">{{ classroom_count }}</strong>
+        <span class="stat__hint">个</span>
+    </article>
+    <article class="stat">
+        <span class="stat__label">作业</span>
+        <strong class="stat__value">{{ assignment_count }}</strong>
+        <span class="stat__hint">份</span>
+    </article>
+    <article class="stat">
+        <span class="stat__label">学生提交</span>
+        <strong class="stat__value">{{ submission_count }}</strong>
+        <span class="stat__hint">份</span>
+    </article>
+    <article class="stat">
+        <span class="stat__label">账号</span>
+        <strong class="stat__value">{{ user_count }}</strong>
+        <span class="stat__hint">个</span>
+    </article>
+</section>
+
+<section class="panel" aria-labelledby="overview-title">
+    <div class="panel__head">
+        <h2 id="overview-title">基础统计</h2>
+    </div>
+
+    <div class="table-scroll">
+        <table>
+            <thead>
+                <tr>
+                    <th>项目</th>
+                    <th class="num">数量</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td>教学班</td>
+                    <td class="num">{{ classroom_count }}</td>
+                </tr>
+                <tr>
+                    <td>作业</td>
+                    <td class="num">{{ assignment_count }}</td>
+                </tr>
+                <tr>
+                    <td>学生提交</td>
+                    <td class="num">{{ submission_count }}</td>
+                </tr>
+                <tr>
+                    <td>已批改提交</td>
+                    <td class="num">{{ graded_count }}</td>
+                </tr>
+                <tr>
+                    <td>教师账号</td>
+                    <td class="num">{{ teacher_count }}</td>
+                </tr>
+                <tr>
+                    <td>学生账号</td>
+                    <td class="num">{{ student_count }}</td>
+                </tr>
+                <tr>
+                    <td>账号总数</td>
+                    <td class="num">{{ user_count }}</td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+</section>
+
+<section class="panel panel--gap" aria-labelledby="ai-suggestion-title">
+    <div class="panel__head">
+        <h2 id="ai-suggestion-title">AI 建议采纳率</h2>
+    </div>
+
+    <div class="panel__body">
+        <div class="stats" aria-label="AI 建议概览">
+            <article class="stat">
+                <span class="stat__label">总采纳率</span>
+                <strong class="stat__value">{{ overall_rate }}%</strong>
+                <span class="stat__hint">已采纳 / 全部建议</span>
+            </article>
+            <article class="stat">
+                <span class="stat__label">生成建议</span>
+                <strong class="stat__value">{{ total_count }}</strong>
+                <span class="stat__hint">条</span>
+            </article>
+            <article class="stat">
+                <span class="stat__label">已采纳</span>
+                <strong class="stat__value">{{ accepted_count }}</strong>
+                <span class="stat__hint">条</span>
+            </article>
+            <article class="stat">
+                <span class="stat__label">未采纳</span>
+                <strong class="stat__value">{{ pending_count }}</strong>
+                <span class="stat__hint">条</span>
+            </article>
+        </div>
+
+        <div class="table-scroll">
+            <table>
+                <thead>
+                    <tr>
+                        <th>类型</th>
+                        <th class="num">生成数</th>
+                        <th class="num">已采纳</th>
+                        <th class="num">采纳率</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for row in rows %}
+                        <tr>
+                            <td>{{ row.label }}</td>
+                            <td class="num">{{ row.total }}</td>
+                            <td class="num">{{ row.accepted }}</td>
+                            <td class="num">{{ row.rate }}%</td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</section>
+{% endblock %}

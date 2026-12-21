@@ -1,61 +1,8 @@
 /* ==========================================================================
-   ClassAgent 首页 / 仪表盘
-   设计令牌沿用登录页的 ak-ui 语义令牌（--ak-*），保证三个页面是同一套语言。
+   ClassAgent 首页 / 仪表盘 / 管理后台
+   公共 ak-ui 令牌由 ak-tokens.css 提供，所有页面共用同一套语言。
    ========================================================================== */
 
-:root {
-    /* 调色板 */
-    --ak-color-low: #9c9c9c;
-    --ak-color-basic: #d8dd5a;
-    --ak-color-primary: #4aabea;
-    --ak-color-secondary: #cfc2d1;
-    --ak-color-advanced: #f1c644;
-    --ak-color-accent: #f6540e;
-    --ak-color-yellow: #ffd802;
-
-    /* 语义色 */
-    --ak-surface-canvas: #111315;
-    --ak-surface-raised: #171a1c;
-    --ak-surface-deep: #0f1113;
-    --ak-text-primary: #f8f8f5;
-    --ak-text-secondary: rgba(248, 248, 245, .64);
-    --ak-text-inverse: #1b1d1f;
-    --ak-signal-info: var(--ak-color-primary);
-    --ak-signal-action: var(--ak-color-advanced);
-    --ak-signal-success: #46c47c;
-    --ak-signal-danger: #e33b3b;
-
-    /* 字体 */
-    --ak-font-sans: "Noto Sans SC", "Microsoft YaHei", Roboto, Arial, sans-serif;
-    --ak-font-mono: SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-    --ak-type-tight: -.03em;
-    --ak-type-wide: .12em;
-
-    /* 间距 */
-    --ak-space-1: .25rem;
-    --ak-space-2: .5rem;
-    --ak-space-3: .75rem;
-    --ak-space-4: 1rem;
-    --ak-space-5: 1.5rem;
-    --ak-space-6: 2rem;
-
-    /* 几何与深度 */
-    --ak-line-hairline: 1px;
-    --ak-line-strong: 3px;
-    --ak-cut-sm: .375rem;
-    --ak-cut-md: .75rem;
-    --ak-radius-subtle: 2px;
-    --ak-shadow-panel: 0 1rem 2rem rgba(0, 0, 0, .38);
-
-    /* 动效与焦点 */
-    --ak-motion-fast: 120ms;
-    --ak-motion-base: 200ms;
-    --ak-ease-standard: cubic-bezier(.2, 0, 0, 1);
-    --ak-ease-emphasized: cubic-bezier(.2, .8, .2, 1);
-    --ak-focus-width: 2px;
-    --ak-focus-offset: 2px;
-    --ak-line: rgba(248, 248, 245, .09);
-}
 
 * { box-sizing: border-box; }
 
@@ -89,9 +36,9 @@ a { color: inherit; text-decoration: none; }
     inset: 0;
     content: "";
     background:
-        radial-gradient(circle at 8% -12%, rgba(74, 171, 234, .10), transparent 42rem),
-        radial-gradient(circle at 100% -4%, rgba(241, 198, 68, .05), transparent 34rem),
-        linear-gradient(160deg, #14171a 0%, var(--ak-surface-deep) 55%, #121417 100%);
+        radial-gradient(circle at 8% -12%, color-mix(in srgb, var(--ak-signal-info) 10%, transparent), transparent 42rem),
+        radial-gradient(circle at 100% -4%, color-mix(in srgb, var(--ak-signal-action) 5%, transparent), transparent 34rem),
+        linear-gradient(160deg, var(--ak-surface-raised) 0%, var(--ak-surface-deep) 55%, var(--ak-surface-deep) 100%);
 }
 
 .page::after {
@@ -101,11 +48,11 @@ a { color: inherit; text-decoration: none; }
     content: "";
     pointer-events: none;
     background-image:
-        linear-gradient(rgba(248, 248, 245, .035) 1px, transparent 1px),
-        linear-gradient(90deg, rgba(248, 248, 245, .035) 1px, transparent 1px);
+        linear-gradient(color-mix(in srgb, var(--ak-text-primary) 3.5%, transparent) 1px, transparent 1px),
+        linear-gradient(90deg, color-mix(in srgb, var(--ak-text-primary) 3.5%, transparent) 1px, transparent 1px);
     background-size: 64px 64px;
-    -webkit-mask-image: radial-gradient(circle at 50% 0%, #000, transparent 76%);
-    mask-image: radial-gradient(circle at 50% 0%, #000, transparent 76%);
+    -webkit-mask-image: radial-gradient(circle at 50% 0%, var(--ak-color-black), transparent 76%);
+    mask-image: radial-gradient(circle at 50% 0%, var(--ak-color-black), transparent 76%);
 }
 
 /* ---------- 顶栏 ---------- */
@@ -119,7 +66,7 @@ a { color: inherit; text-decoration: none; }
     gap: var(--ak-space-4);
     padding: var(--ak-space-3) clamp(1rem, 4vw, 3rem);
     border-bottom: var(--ak-line-hairline) solid var(--ak-line);
-    background: rgba(17, 19, 21, .84);
+    background: color-mix(in srgb, var(--ak-surface-canvas) 84%, transparent);
     backdrop-filter: blur(12px);
 }
 
@@ -169,7 +116,7 @@ a { color: inherit; text-decoration: none; }
 
 .role {
     padding: .05rem .4rem;
-    border: var(--ak-line-hairline) solid rgba(74, 171, 234, .45);
+    border: var(--ak-line-hairline) solid color-mix(in srgb, var(--ak-signal-info) 45%, transparent);
     color: var(--ak-signal-info);
     font-family: var(--ak-font-mono);
     font-size: .68rem;
@@ -197,12 +144,12 @@ a { color: inherit; text-decoration: none; }
         color var(--ak-motion-fast) var(--ak-ease-standard);
 }
 
-.btn:hover { background: var(--ak-color-yellow); }
-.btn:active { background: var(--ak-color-advanced); }
+.btn:hover { background: var(--ak-signal-action-hover); }
+.btn:active { background: var(--ak-signal-action-active); }
 
 .btn--ghost {
     background: transparent;
-    border-color: rgba(248, 248, 245, .16);
+    border-color: color-mix(in srgb, var(--ak-text-primary) 16%, transparent);
     color: var(--ak-text-primary);
     font-weight: 500;
 }
@@ -210,15 +157,15 @@ a { color: inherit; text-decoration: none; }
 .btn--ghost:hover {
     border-color: var(--ak-signal-info);
     color: var(--ak-signal-info);
-    background: rgba(74, 171, 234, .08);
+    background: color-mix(in srgb, var(--ak-signal-info) 8%, transparent);
 }
 
-.btn--ghost:active { background: rgba(74, 171, 234, .16); }
+.btn--ghost:active { background: color-mix(in srgb, var(--ak-signal-info) 16%, transparent); }
 
 .btn--big { min-height: 3rem; padding: .7rem 1.4rem; font-size: .95rem; }
 
-:where(a, button, summary, input, [tabindex]):focus-visible {
-    outline: var(--ak-focus-width) solid var(--ak-signal-action);
+:where(a, button, summary, input, select, textarea, [tabindex]):focus-visible {
+    outline: var(--ak-focus-width) solid var(--ak-focus-color);
     outline-offset: var(--ak-focus-offset);
 }
 
@@ -268,8 +215,8 @@ h1 {
 .cap {
     padding: var(--ak-space-5);
     border: var(--ak-line-hairline) solid var(--ak-line);
-    border-top: 2px solid rgba(248, 248, 245, .14);
-    background: rgba(23, 26, 28, .92);
+    border-top: 2px solid color-mix(in srgb, var(--ak-text-primary) 14%, transparent);
+    background: color-mix(in srgb, var(--ak-surface-raised) 92%, transparent);
     transition: border-top-color var(--ak-motion-fast) var(--ak-ease-standard);
 }
 
@@ -302,7 +249,7 @@ h1 {
     overflow-y: auto;
     padding: var(--ak-space-3);
     border: var(--ak-line-hairline) solid var(--ak-line);
-    background: rgba(23, 26, 28, .92);
+    background: color-mix(in srgb, var(--ak-surface-raised) 92%, transparent);
 }
 
 .dash__side-title {
@@ -348,12 +295,12 @@ h1 {
 .dash__link:hover,
 .dash__link:focus-visible {
     color: var(--ak-text-primary);
-    background: rgba(74, 171, 234, .10);
+    background: color-mix(in srgb, var(--ak-signal-info) 10%, transparent);
 }
 
 .dash__link.is-active {
     color: var(--ak-text-primary);
-    background: rgba(74, 171, 234, .12);
+    background: color-mix(in srgb, var(--ak-signal-info) 12%, transparent);
 }
 
 .dash__link.is-active::before {
@@ -388,7 +335,7 @@ h1 {
     gap: var(--ak-space-2);
     width: 240px;
     padding: var(--ak-space-4);
-    border: var(--ak-line-hairline) solid rgba(248, 248, 245, .12);
+    border: var(--ak-line-hairline) solid color-mix(in srgb, var(--ak-text-primary) 12%, transparent);
     background: var(--ak-surface-raised);
     box-shadow: var(--ak-shadow-panel);
     clip-path: polygon(
@@ -406,15 +353,20 @@ h1 {
     width: 100%;
     min-height: 2.75rem;
     padding: .4rem .55rem;
-    border: var(--ak-line-hairline) solid rgba(248, 248, 245, .14);
+    border: var(--ak-line-hairline) solid color-mix(in srgb, var(--ak-text-primary) 14%, transparent);
     border-radius: var(--ak-radius-subtle);
-    background: rgba(17, 19, 21, .92);
+    background: color-mix(in srgb, var(--ak-surface-canvas) 92%, transparent);
     color: var(--ak-text-primary);
     font: inherit;
     font-size: .88rem;
 }
 
-.namebox__input:focus { outline: none; border-color: var(--ak-signal-info); }
+.namebox__input:focus { border-color: var(--ak-signal-info); }
+
+.namebox__input:focus-visible {
+    outline: var(--ak-focus-width) solid var(--ak-focus-color);
+    outline-offset: var(--ak-focus-offset);
+}
 
 /* ---------- 提示消息 ---------- */
 .flash { display: flex; flex-direction: column; gap: var(--ak-space-2); margin-bottom: var(--ak-space-5); }
@@ -427,7 +379,7 @@ h1 {
     padding: .65rem 1rem;
     border: var(--ak-line-hairline) solid var(--ak-line);
     border-left: var(--ak-line-strong) solid var(--ak-signal-info);
-    background: rgba(23, 26, 28, .92);
+    background: color-mix(in srgb, var(--ak-surface-raised) 92%, transparent);
     font-size: .88rem;
 }
 
@@ -459,7 +411,7 @@ h1 {
     padding: var(--ak-space-4);
     border: var(--ak-line-hairline) solid var(--ak-line);
     border-left: var(--ak-line-strong) solid var(--ak-signal-info);
-    background: rgba(23, 26, 28, .92);
+    background: color-mix(in srgb, var(--ak-surface-raised) 92%, transparent);
     clip-path: polygon(
         0 0,
         100% 0,
@@ -492,7 +444,7 @@ h1 {
 /* ---------- 面板与表格 ---------- */
 .panel {
     border: var(--ak-line-hairline) solid var(--ak-line);
-    background: rgba(23, 26, 28, .92);
+    background: color-mix(in srgb, var(--ak-surface-raised) 92%, transparent);
 }
 
 .panel--gap { margin-top: var(--ak-space-4); }
@@ -532,7 +484,7 @@ table {
 th,
 td {
     padding: .7rem var(--ak-space-4);
-    border-bottom: var(--ak-line-hairline) solid rgba(248, 248, 245, .07);
+    border-bottom: var(--ak-line-hairline) solid color-mix(in srgb, var(--ak-text-primary) 7%, transparent);
     text-align: left;
     vertical-align: middle;
 }
@@ -546,7 +498,7 @@ th {
 }
 
 tbody tr { transition: background var(--ak-motion-fast) var(--ak-ease-standard); }
-tbody tr:hover { background: rgba(74, 171, 234, .07); }
+tbody tr:hover { background: color-mix(in srgb, var(--ak-signal-info) 7%, transparent); }
 tbody tr:last-child td { border-bottom: none; }
 
 .mono {
@@ -600,6 +552,9 @@ tbody tr:last-child td { border-bottom: none; }
 }
 
 .muted { color: var(--ak-text-secondary); }
+
+.space-top-3 { margin-top: var(--ak-space-3); }
+.space-top-4 { margin-top: var(--ak-space-4); }
 
 .empty {
     padding: var(--ak-space-6) var(--ak-space-4);
@@ -657,5 +612,9 @@ tbody tr:last-child td { border-bottom: none; }
     *::after {
         transition-duration: .01ms !important;
         animation-duration: .01ms !important;
+    }
+
+    .stat:hover {
+        transform: none;
     }
 }

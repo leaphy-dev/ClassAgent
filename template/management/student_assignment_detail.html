@@ -36,7 +36,7 @@
     <div class="panel__body">
         {% if submission.graded_at %}
             <div class="submission-answer">{{ submission.answer|default:"未填写答案" }}</div>
-            <dl class="settings" style="margin-top: var(--ak-space-4);">
+            <dl class="settings space-top-4">
                 <div>
                     <dt>得分</dt>
                     <dd>{{ submission.score }}</dd>
@@ -50,7 +50,7 @@
                     <dd>{{ submission.graded_at|date:"Y-m-d H:i" }}</dd>
                 </div>
             </dl>
-            <p class="muted" style="margin-top: var(--ak-space-4);">作业已批改，答案不可再修改。</p>
+            <p class="muted space-top-4">作业已批改，答案不可再修改。</p>
         {% else %}
             {% if submission.returned_at %}
                 <div class="form-errors" role="alert">
@@ -82,7 +82,7 @@
                 </form>
             {% else %}
                 <div class="submission-answer">{{ submission.answer|default:"未填写答案" }}</div>
-                <p class="muted" style="margin-top: var(--ak-space-4);">作业已提交，该作业不允许提交后修改。</p>
+                <p class="muted space-top-4">作业已提交，该作业不允许提交后修改。</p>
             {% endif %}
         {% endif %}
     </div>

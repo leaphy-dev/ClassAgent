@@ -57,10 +57,26 @@
         }
     }
 
+    function markAccepted(acceptUrl) {
+        if (!acceptUrl) {
+            return;
+        }
+        fetch(acceptUrl, {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+                "X-CSRFToken": getCsrfToken(),
+            },
+            body: "{}",
+        }).catch(function () {});
+    }
+
     function showSuggestion(data) {
         latestSuggestion = {
             score: data.score || "",
             feedback: data.feedback || "",
+            accept_url: data.accept_url || "",
+            accepted: false,
         };
         if (resultScore) {
             resultScore.textContent = latestSuggestion.score;
@@ -77,6 +93,10 @@
         applyButton.addEventListener("click", () => {
             if (!latestSuggestion) {
                 return;
+            }
+            if (!latestSuggestion.accepted) {
+                latestSuggestion.accepted = true;
+                markAccepted(latestSuggestion.accept_url);
             }
             if (scoreInput) {
                 scoreInput.value = latestSuggestion.score;

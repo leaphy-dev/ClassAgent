@@ -1,6 +1,7 @@
 from django.urls import path
 
 from .views import (
+    AISuggestionAcceptView,
     AssignmentListView,
     ClassroomAssignmentAIGenerateView,
     ClassroomAssignmentCreateView,
@@ -20,6 +21,7 @@ from .views import (
     SettingsExportView,
     SettingsImportView,
     SettingsView,
+    StatisticsView,
     UpdateDisplayNameView,
     UserCreateView,
     UserDeleteView,
@@ -107,6 +109,18 @@ urlpatterns = [
 
     # 作业列表（按角色渲染）
     path("dashboard/assignments/", AssignmentListView.as_view(), name="assignments"),
+
+    # 统计看板（仅管理员）
+    path(
+        "dashboard/statistics/",
+        StatisticsView.as_view(),
+        name="statistics",
+    ),
+    path(
+        "dashboard/ai-suggestions/<uuid:serial>/accept/",
+        AISuggestionAcceptView.as_view(),
+        name="ai_suggestion_accept",
+    ),
 
     # 用户管理（仅管理员）
     path("dashboard/users/", UserListView.as_view(), name="users"),

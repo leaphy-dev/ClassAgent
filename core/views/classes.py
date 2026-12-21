@@ -4,7 +4,7 @@ from decimal import Decimal, InvalidOperation
 
 from django.contrib import messages
 from django.db import transaction
-from django.db.models import Count, Prefetch, Q
+from django.db.models import Avg, Count, Prefetch, Q
 from django.db.models.functions import Concat
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
@@ -25,6 +25,7 @@ from ..forms import (
     ReturnSubmissionForm,
     SubmissionAnswerForm,
 )
+from ..models import AISuggestionLog
 from ..notifications import AssignmentNotificationService
 from ..permissions import (
     AdminRequiredMixin,
@@ -415,7 +416,10 @@ class ClassroomAssignmentsView(ClassroomViewerRequiredMixin, View):
             Assignment.objects
             .filter(classroom=classroom)
             .select_related("created_by")
-            .annotate(submission_count=Count("submissions", distinct=True))
+            .annotate(
+                submission_count=Count("submissions", distinct=True),
+                average_score=Avg("submissions__score"),
+            )
             .order_by("-created_at")
         )
         audience = "admin" if request.user.is_admin else "teacher"
@@ -728,6 +732,9 @@ class ClassroomAssignmentDetailView(ClassroomViewerRequiredMixin, View):
             "pending_count": base_queryset.filter(
                 graded_at__isnull=True
             ).count(),
+            "average_score": base_queryset.filter(
+                score__isnull=False
+            ).aggregate(average=Avg("score"))["average"],
             "q": q,
             "status": status,
             "page_title": f"{assignment.title} · 作业查看",
@@ -859,7 +866,10 @@ class AssignmentListView(ClassroomViewerRequiredMixin, View):
                 Assignment.objects
                 .filter(classroom__in=Classroom.objects.visible_to(request.user))
                 .select_related("classroom", "created_by")
-                .annotate(submission_count=Count("submissions", distinct=True))
+                .annotate(
+                    submission_count=Count("submissions", distinct=True),
+                    average_score=Avg("submissions__score"),
+                )
                 .order_by("-created_at")
             )
             audience = "admin" if request.user.is_admin else "teacher"
@@ -1128,8 +1138,19 @@ class ClassroomAssignmentAIGenerateView(TeacherOrAdminRequiredMixin, View):
         if not content:
             return self._error("工作流未返回题目内容。", 502)
 
+        suggestion = AISuggestionLog.objects.create(
+            user=request.user,
+            kind=AISuggestionLog.Kind.ASSIGNMENT_GENERATE,
+        )
         return JsonResponse(
-            {"content": content},
+            {
+                "content": content,
+                "suggestion_id": str(suggestion.serial),
+                "accept_url": reverse(
+                    "core:ai_suggestion_accept",
+                    kwargs={"serial": suggestion.serial},
+                ),
+            },
             json_dumps_params={"ensure_ascii": False},
         )
 
@@ -1218,10 +1239,19 @@ class ClassroomSubmissionAIGradeView(TeacherOrAdminRequiredMixin, View):
             return self._error("工作流返回的批改得分超过作业满分。", 502)
 
         feedback = str(outputs.get("feedback") or "").strip()
+        suggestion = AISuggestionLog.objects.create(
+            user=request.user,
+            kind=AISuggestionLog.Kind.SUBMISSION_GRADE,
+        )
         return JsonResponse(
             {
                 "score": str(score.quantize(Decimal("0.01"))),
                 "feedback": feedback,
+                "suggestion_id": str(suggestion.serial),
+                "accept_url": reverse(
+                    "core:ai_suggestion_accept",
+                    kwargs={"serial": suggestion.serial},
+                ),
             },
             json_dumps_params={"ensure_ascii": False},
         )

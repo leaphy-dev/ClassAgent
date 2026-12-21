@@ -28,7 +28,8 @@
                             {{ assignment.get_question_type_display }} ·
                             {{ assignment.created_by.display_name|default:assignment.created_by.user_id }} ·
                             {{ assignment.created_at|date:"Y-m-d H:i" }} ·
-                            已提交 {{ assignment.submission_count }} 份
+                            已提交 {{ assignment.submission_count }} 份 ·
+                            {% if assignment.average_score is not None %}平均分 {{ assignment.average_score|floatformat:2 }}{% else %}平均分 --{% endif %}
                         </span>
                     </div>
 

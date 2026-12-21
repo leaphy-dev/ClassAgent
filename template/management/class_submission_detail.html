@@ -115,7 +115,7 @@
         </div>
 
         {% if submission.graded_at %}
-            <p class="muted" style="margin-top: var(--ak-space-3);">
+            <p class="muted space-top-3">
                 上次批改：{{ submission.graded_by.display_name|default:submission.graded_by.user_id|default:"已删除用户" }} · {{ submission.graded_at|date:"Y-m-d H:i" }}
             </p>
         {% endif %}
@@ -145,5 +145,5 @@
     </form>
 </section>
 
-<script src="{% static 'js/submission_ai.js' %}?v=2"></script>
+<script src="{% static 'js/submission_ai.js' %}?v=3"></script>
 {% endblock %}

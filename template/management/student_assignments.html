@@ -46,6 +46,7 @@
                             <a class="btn btn--ghost btn--small" href="{% url 'core:class_assignment_detail' assignment.classroom.serial assignment.serial %}">查看作业</a>
                         {% else %}
                             <span class="badge badge--inactive">已提交 {{ assignment.submission_count }} 份</span>
+                            <span class="badge badge--inactive">{% if assignment.average_score is not None %}平均分 {{ assignment.average_score|floatformat:2 }}{% else %}平均分 --{% endif %}</span>
                             <a class="btn btn--ghost btn--small" href="{% url 'core:class_assignment_edit' assignment.classroom.serial assignment.serial %}">编辑</a>
                             <a class="btn btn--ghost btn--small" href="{% url 'core:class_assignment_detail' assignment.classroom.serial assignment.serial %}">查看</a>
                         {% endif %}

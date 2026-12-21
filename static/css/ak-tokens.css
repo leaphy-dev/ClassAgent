@@ -1,0 +1,97 @@
+/* ==========================================================================
+   ak-ui foundation tokens — shared across all ClassAgent pages
+   ========================================================================== */
+
+:root {
+    /* Palette */
+    --ak-color-white: #ffffff;
+    --ak-color-black: #000000;
+    --ak-color-low: #9c9c9c;
+    --ak-color-basic: #d8dd5a;
+    --ak-color-primary: #4aabea;
+    --ak-color-secondary: #cfc2d1;
+    --ak-color-advanced: #f1c644;
+    --ak-color-accent: #f6540e;
+    --ak-color-blue: #22bbff;
+    --ak-color-yellow: #ffd802;
+    --ak-color-dark-blue: #0075a8;
+    --ak-color-light-blue: #3ff7ff;
+    --ak-color-gray: #313131;
+    --ak-color-dark: #222222;
+
+    /* Semantic surfaces */
+    --ak-surface-canvas: #111315;
+    --ak-surface-panel: rgba(253, 253, 251, .9);
+    --ak-surface-muted: rgba(235, 236, 235, .9);
+    --ak-surface-raised: #171a1c;
+    --ak-surface-inverse: #17191b;
+    --ak-surface-deep: #0f1113;
+    --ak-surface-light: #f3f4ef;
+    --ak-surface-light-raised: #f8f8f5;
+
+    /* Semantic text */
+    --ak-text-primary: #f8f8f5;
+    --ak-text-secondary: rgba(248, 248, 245, .64);
+    --ak-text-inverse: #1b1d1f;
+    --ak-text-muted: #5b6266;
+    --ak-text-subtle: #626a6e;
+
+    /* Semantic signals */
+    --ak-signal-info: var(--ak-color-primary);
+    --ak-signal-info-strong: var(--ak-color-dark-blue);
+    --ak-signal-action: var(--ak-color-advanced);
+    --ak-signal-action-hover: color-mix(in srgb, var(--ak-signal-action) 84%, var(--ak-color-white));
+    --ak-signal-action-active: color-mix(in srgb, var(--ak-signal-action) 88%, var(--ak-color-black));
+    --ak-signal-accent: var(--ak-color-accent);
+    --ak-signal-success: #46c47c;
+    --ak-signal-success-strong: #2f6b4a;
+    --ak-signal-danger: #e33b3b;
+    --ak-signal-disabled: var(--ak-color-low);
+
+    /* Typography */
+    --ak-font-sans: "Noto Sans SC", "Microsoft YaHei", Roboto, Arial, sans-serif;
+    --ak-font-serif: "Noto Serif SC", serif;
+    --ak-font-mono: SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    --ak-font-command: var(--ak-font-serif);
+    --ak-type-display-size: clamp(2.25rem, 5vw, 4.5rem);
+    --ak-type-title-size: 3rem;
+    --ak-type-label-size: .75rem;
+    --ak-type-data-size: 1rem;
+    --ak-type-tight: -.03em;
+    --ak-type-wide: .12em;
+
+    /* Spacing and density */
+    --ak-space-1: .25rem;
+    --ak-space-2: .5rem;
+    --ak-space-3: .75rem;
+    --ak-space-4: 1rem;
+    --ak-space-5: 1.5rem;
+    --ak-space-6: 2rem;
+    --ak-density-control-height: 2.75rem;
+    --ak-density-panel-padding: var(--ak-space-5);
+
+    /* Geometry and depth */
+    --ak-line-hairline: 1px;
+    --ak-line-strong: 3px;
+    --ak-cut-sm: .375rem;
+    --ak-cut-md: .75rem;
+    --ak-cut-lg: 1.5rem;
+    --ak-radius-subtle: 2px;
+    --ak-shadow-panel: 0 1rem 2rem rgba(0, 0, 0, .38);
+    --ak-shadow-signal: 0 0 1rem color-mix(in srgb, var(--ak-signal-info) 62%, transparent);
+    --ak-depth-perspective: 30em;
+
+    /* Motion and focus */
+    --ak-motion-fast: 120ms;
+    --ak-motion-base: 200ms;
+    --ak-motion-slow: 420ms;
+    --ak-ease-standard: cubic-bezier(.2, 0, 0, 1);
+    --ak-ease-emphasized: cubic-bezier(.2, .8, .2, 1);
+    --ak-focus-color: var(--ak-signal-action);
+    --ak-focus-color-on-light: var(--ak-signal-info-strong);
+    --ak-focus-width: 3px;
+    --ak-focus-offset: 3px;
+
+    /* Project extension tokens */
+    --ak-line: rgba(248, 248, 245, .09);
+}

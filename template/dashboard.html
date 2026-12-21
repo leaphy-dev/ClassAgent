@@ -8,7 +8,7 @@
     <aside class="dash__side" aria-label="管理导航">
         <p class="dash__side-title">导航</p>
         <nav class="dash__nav">
-            <a class="dash__link is-active" href="{% url 'core:dashboard' %}">工作台</a>
+            <a class="dash__link is-active" href="{% url 'core:dashboard' %}" aria-current="page">工作台</a>
             <a class="dash__link" href="{% url 'assistant:chat' %}">智能助手</a>
         </nav>
 
@@ -26,6 +26,7 @@
                 <a class="dash__link" href="{% url 'core:classes' %}">班级管理</a>
                 {% if audience == "admin" %}
                     <a class="dash__link" href="{% url 'core:users' %}">用户管理</a>
+                    <a class="dash__link" href="{% url 'core:statistics' %}">统计</a>
                     <a class="dash__link" href="{% url 'core:settings' %}">系统设置</a>
                 {% endif %}
             </nav>

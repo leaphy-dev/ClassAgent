@@ -1,3 +1,4 @@
+from .analytics import AISuggestionAcceptView, StatisticsView
 from .classes import (
     AssignmentListView,
     ClassroomAssignmentAIGenerateView,
@@ -32,6 +33,8 @@ __all__ = [
     "SettingsView",
     "SettingsExportView",
     "SettingsImportView",
+    "StatisticsView",
+    "AISuggestionAcceptView",
     "ClassroomListView",
     "ClassroomCreateView",
     "ClassroomDetailView",

@@ -7,7 +7,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from classroom.models import Assignment, Classroom, Enrollment, Submission, Teaching
-from core.models import RuntimeSetting
+from core.models import AISuggestionLog, RuntimeSetting
 from core.services import RuntimeSettingService
 from user.models.enum import UserRole
 
@@ -553,10 +553,17 @@ class ManagementPageTests(TestCase):
             )
 
         self.assertEqual(response.status_code, 200)
+        data = response.json()
+        self.assertEqual(data["score"], "88.50")
+        self.assertEqual(data["feedback"], "步骤清晰")
+        self.assertIn("suggestion_id", data)
+        self.assertIn("accept_url", data)
+        suggestion = AISuggestionLog.objects.get(pk=data["suggestion_id"])
         self.assertEqual(
-            response.json(),
-            {"score": "88.50", "feedback": "步骤清晰"},
+            suggestion.kind,
+            AISuggestionLog.Kind.SUBMISSION_GRADE,
         )
+        self.assertFalse(suggestion.accepted)
         for_workflow.assert_called_once_with("assignment_grade")
         self.assertEqual(captured["inputs"]["title"], "AI 批改作业")
         self.assertEqual(captured["inputs"]["content"], "请说明解题步骤")
@@ -708,6 +715,62 @@ class ManagementPageTests(TestCase):
         submission.refresh_from_db()
         self.assertIsNone(submission.score)
         self.assertIsNone(submission.graded_at)
+
+    def test_ai_suggestion_accept_and_dashboard(self):
+        AISuggestionLog.objects.create(
+            user=self.admin,
+            kind=AISuggestionLog.Kind.ASSIGNMENT_GENERATE,
+            accepted=True,
+        )
+        AISuggestionLog.objects.create(
+            user=self.admin,
+            kind=AISuggestionLog.Kind.ASSIGNMENT_GENERATE,
+            accepted=False,
+        )
+        pending = AISuggestionLog.objects.create(
+            user=self.admin,
+            kind=AISuggestionLog.Kind.SUBMISSION_GRADE,
+            accepted=False,
+        )
+        self.client.force_login(self.admin)
+
+        response = self.client.get(reverse("core:statistics"))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "基础统计")
+        self.assertContains(response, "AI 建议采纳率")
+        self.assertContains(response, "33.3%")
+        self.assertContains(response, "50.0%")
+        self.assertContains(response, "0.0%")
+        self.assertContains(response, "AI 出题")
+        self.assertContains(response, "AI 批改")
+
+        response = self.client.post(
+            reverse(
+                "core:ai_suggestion_accept",
+                kwargs={"serial": pending.serial},
+            )
+        )
+        self.assertEqual(response.status_code, 200)
+        pending.refresh_from_db()
+        self.assertTrue(pending.accepted)
+        self.assertIsNotNone(pending.accepted_at)
+
+        self.client.force_login(self.teacher)
+        response = self.client.get(reverse("core:statistics"))
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response.url, reverse("core:dashboard"))
+
+        response = self.client.post(
+            reverse(
+                "core:ai_suggestion_accept",
+                kwargs={"serial": pending.serial},
+            )
+        )
+        self.assertEqual(response.status_code, 404)
+
+        self.client.force_login(self.student)
+        response = self.client.get(reverse("core:statistics"))
+        self.assertEqual(response.status_code, 302)
 
     def test_email_service_configured_check(self):
         from core.services import EmailService
@@ -1062,7 +1125,16 @@ class ManagementPageTests(TestCase):
             )
 
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.json(), {"content": "AI 题目内容"})
+        data = response.json()
+        self.assertEqual(data["content"], "AI 题目内容")
+        self.assertIn("suggestion_id", data)
+        self.assertIn("accept_url", data)
+        suggestion = AISuggestionLog.objects.get(pk=data["suggestion_id"])
+        self.assertEqual(
+            suggestion.kind,
+            AISuggestionLog.Kind.ASSIGNMENT_GENERATE,
+        )
+        self.assertFalse(suggestion.accepted)
         for_workflow.assert_called_once_with("assignment_generate")
         self.assertEqual(captured["inputs"]["title"], "当前作业标题")
         self.assertEqual(captured["inputs"]["subject"], "数学")
@@ -1560,6 +1632,7 @@ class ManagementPageTests(TestCase):
 
         response = self.client.get(url)
         self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "平均分 90.00")
         self.assertContains(response, "student-mgmt")
         self.assertContains(response, "欧阳明")
         self.assertNotContains(response, "已批改答案")
@@ -1765,6 +1838,55 @@ class ManagementPageTests(TestCase):
         self.assertIsNone(submission.returned_at)
         self.assertIsNone(submission.returned_by)
         self.assertEqual(submission.return_reason, "")
+
+    def test_assignment_lists_show_average_score(self):
+        self.client.force_login(self.admin)
+        classroom = Classroom.objects.create(
+            serial=uuid.uuid4(),
+            name="平均分测试班",
+            subject="数学",
+            term="2026-秋",
+            created_by=self.admin,
+        )
+        assignment = Assignment.objects.create(
+            classroom=classroom,
+            title="平均分作业",
+            created_by=self.admin,
+        )
+        Submission.objects.create(
+            assignment=assignment,
+            student=self.student,
+            answer="答案一",
+            score="80.00",
+        )
+        student2 = User.objects.create_user(
+            user_id="student-average",
+            email="student-average@example.com",
+            password="pass12345",
+            role=UserRole.STUDENT,
+        )
+        Submission.objects.create(
+            assignment=assignment,
+            student=student2,
+            answer="答案二",
+            score="100.00",
+        )
+        empty_assignment = Assignment.objects.create(
+            classroom=classroom,
+            title="暂无成绩作业",
+            created_by=self.admin,
+        )
+
+        response = self.client.get(
+            reverse("core:class_assignments", kwargs={"serial": classroom.serial})
+        )
+        self.assertContains(response, "平均分 90.00")
+        self.assertContains(response, "平均分 --")
+
+        response = self.client.get(reverse("core:assignments"))
+        self.assertContains(response, "平均分 90.00")
+        self.assertContains(response, "平均分 --")
+        self.assertIsNotNone(empty_assignment.serial)
 
     def test_assignment_can_be_edited(self):
         self.client.force_login(self.admin)

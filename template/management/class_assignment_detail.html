@@ -9,6 +9,7 @@
     <p class="meta">
         {{ assignment.get_question_type_display }} ·
         满分 {{ assignment.full_score }} ·
+        {% if average_score is not None %}平均分 {{ average_score|floatformat:2 }}{% else %}平均分 --{% endif %} ·
         {{ assignment.created_by.display_name|default:assignment.created_by.user_id }} ·
         {{ assignment.created_at|date:"Y-m-d H:i" }}
     </p>
